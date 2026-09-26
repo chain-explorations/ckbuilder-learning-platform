@@ -139,3 +139,5 @@ Promotion is an operator-only command, not a learner API or AI decision. The dat
 ## Progressive discovery in the interface
 
 Learning Path and Practice open on the recommended challenge and current module. The module map, remaining exercises, and checkpoints remain available through explicit controls. Profile highlights skills needing attention, with full skill evidence, badges, and account settings expandable. The knowledge library, leaderboard, and squad spaces reveal longer lists only on request. Search and direct exercise navigation still provide access to every authored activity.
+
+The Knowledge page includes a clearly labeled, source-linked illustrative sample when no real cards have been reviewed yet. It shows an initial explanation, a tutor question, a peer challenge, and a revised synthesis without creating a fake learner or a fake review record.
