@@ -108,3 +108,19 @@ Deploy the web app, preview service, PostgreSQL, Linux workers, and optional loc
 Private code and tutor chats never appear in squad responses. Public rankings expose aliases and points only and require opt-in; wallet control does not prove one-person uniqueness. Reports are stored for an operator to triage (`reports` table); no automated moderation verdict or external message is sent. Establish moderation coverage and retention policy before inviting learners. Keep reports unresolved until human review; the report metric intentionally counts all stored reports.
 
 Learning concepts and tests are in `src/lib/curriculum.ts`. Each exercise includes its content version and official documentation sources. Source study material remains in the parent workspace, especially weeks one and two. The practice-focused teaching direction follows the approved research on own-word explanations, progressive hints, deliberate practice, and small study groups. This implementation makes no claim to be the first CKB learning platform.
+
+## Learning insights and shared explanations
+
+After a verified failed attempt, the workspace shows a sourced question about the concept. A wrong answer that clearly signals a known misconception can produce a more specific hypothesis; other failures stay labeled uncertain. The tutor receives this trusted attempt context and asks for a prediction or counterexample. Capacity lessons also show the arithmetic for the learner's sample input; the trace is educational and never reveals hidden grading cases. The ordinary practice flow still works without model credentials.
+
+Signed-in learners can write a teach-back explanation below an exercise, ask the tutor to challenge it, and save a private draft. **Submit for review** is an explicit separate action and requires a verified independent pass on that exercise. Drafts and pending cards are visible only to their author. The learner can withdraw a pending or published card at any time. Publication shows the learner's alias only when they opted in. Published cards show the authored CKB source and disappear from the library if the exercise version changes until reviewed again. Cards and AI feedback never award XP.
+
+An operator reviews pending cards locally:
+
+```sh
+npm run knowledge:pending
+npm run knowledge:review -- <card-uuid> approve
+npm run knowledge:review -- <card-uuid> reject "Explain the correction needed"
+```
+
+The operator must check the explanation against the linked source and example before approving. The review command is never exposed as a browser endpoint. AI can coach and help learners refine their words; it cannot publish knowledge automatically. This first slice does not yet run structured squad debates or promote shared explanations into authored curriculum. Those require separate product and moderation work.

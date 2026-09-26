@@ -22,3 +22,17 @@ CREATE TABLE IF NOT EXISTS service_events (id uuid PRIMARY KEY,user_id uuid REFE
 CREATE TABLE IF NOT EXISTS worker_health (id text PRIMARY KEY,heartbeat timestamptz NOT NULL,runtime text NOT NULL);
 CREATE TABLE IF NOT EXISTS counter_projects (user_id uuid PRIMARY KEY REFERENCES users(id),tx_hash text NOT NULL,value text NOT NULL,block_number text,updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS chain_receipts (id uuid PRIMARY KEY,user_id uuid REFERENCES users(id),network text NOT NULL,tx_hash text NOT NULL,block_number text,value text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(network,tx_hash));
+CREATE TABLE IF NOT EXISTS knowledge_cards (
+ id uuid PRIMARY KEY,
+ user_id uuid NOT NULL REFERENCES users(id),
+ exercise_id text NOT NULL,
+ exercise_version integer NOT NULL,
+ body text NOT NULL CHECK(char_length(body) BETWEEN 80 AND 2000),
+ show_alias boolean NOT NULL DEFAULT false,
+ status text NOT NULL CHECK(status IN ('draft','pending','published','rejected')),
+ reviewer_note text,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(user_id,exercise_id)
+);
+CREATE INDEX IF NOT EXISTS knowledge_cards_public ON knowledge_cards(updated_at DESC) WHERE status='published';

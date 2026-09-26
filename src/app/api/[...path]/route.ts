@@ -12,6 +12,14 @@ import {
 import { getStore, HttpError } from "@/lib/store";
 import { assertOrigin, filesSchema, idSchema } from "@/lib/validation";
 import { tutor } from "@/lib/tutor";
+import { learningInsight } from "@/lib/learning-insight";
+import {
+  myCard,
+  saveDraft,
+  submitCard,
+  publishedCards,
+  withdrawCard,
+} from "@/lib/knowledge";
 import { counterTransaction, deployment } from "@/lib/devnet";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -110,6 +118,13 @@ async function handle(
       });
       return res;
     }
+    if (path === "knowledge/library" && !post)
+      return json(
+        await publishedCards(
+          store.pool,
+          url.searchParams.get("concept") || undefined,
+        ),
+      );
     if (path === "leaderboard" && !post)
       return json(
         await store.leaderboard(url.searchParams.get("period") !== "all"),
@@ -159,6 +174,31 @@ async function handle(
         .parse(body);
       await store.updateProfile(user.id, p);
       return json(await store.profile(user.id));
+    }
+    if (path === "knowledge/mine" && !post) {
+      const id = idSchema.parse(url.searchParams.get("exerciseId"));
+      return json(await myCard(store.pool, user.id, id));
+    }
+    if (path === "knowledge/draft" && post) {
+      const p = z
+        .object({
+          exerciseId: idSchema,
+          body: z.string().trim().min(80).max(2000),
+          showAlias: z.boolean().default(false),
+        })
+        .parse(body);
+      await store.rate(user.id, "knowledge-draft", 20, 1440);
+      return json(
+        await saveDraft(store.pool, user.id, p.exerciseId, p.body, p.showAlias),
+      );
+    }
+    if (path === "knowledge/submit" && post) {
+      const id = z.object({ exerciseId: idSchema }).parse(body).exerciseId;
+      return json(await submitCard(store.pool, user.id, id));
+    }
+    if (path === "knowledge/withdraw" && post) {
+      const id = z.object({ exerciseId: idSchema }).parse(body).exerciseId;
+      return json(await withdrawCard(store.pool, user.id, id));
     }
     if (path === "progress" && !post) return json(await store.profile(user.id));
     if (path === "next" && !post)
@@ -217,7 +257,7 @@ async function handle(
           e.id,
           p.requestKey,
           grade.passed,
-          grade,
+          { ...grade, selected: p.answer },
         )),
       });
     }
@@ -259,6 +299,18 @@ async function handle(
       ).rows[0];
       if (!job) throw new HttpError(404, "Run not found");
       return json(job);
+    }
+    if (path === "learning/insight" && !post) {
+      const id = idSchema.parse(url.searchParams.get("exerciseId"));
+      const exercise = getExercise(id);
+      if (!exercise) throw new HttpError(404, "Exercise not found");
+      const attempt = (
+        await store.pool.query(
+          "SELECT passed,assisted,created_at,feedback FROM attempts WHERE user_id=$1 AND exercise_id=$2 AND feedback->>'mode' IS DISTINCT FROM 'reflection' ORDER BY created_at DESC LIMIT 1",
+          [user.id, id],
+        )
+      ).rows[0];
+      return json(learningInsight(exercise, attempt));
     }
     if (path === "tutor" && !post) {
       const id = idSchema.parse(url.searchParams.get("exerciseId"));

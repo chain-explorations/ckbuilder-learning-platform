@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getExercise, publicExercise } from "./curriculum";
 import type { Store } from "./store";
+import { learningInsight } from "./learning-insight";
 export async function tutor(
   store: Store,
   user: string,
@@ -11,7 +12,14 @@ export async function tutor(
   const e = getExercise(id)!;
   const progress = await store.profile(user);
   const help = await store.assist(user, id);
-  const fallback = `${e.hints[Math.min(help.level - 1, e.hints.length - 1)]}\n\n${e.lesson}\n\nTry explaining the expected result for one small input in your own words. Live AI tutoring is not configured; this is an authored hint.`;
+  const attempt = (
+    await store.pool.query(
+      "SELECT passed,assisted,created_at,feedback FROM attempts WHERE user_id=$1 AND exercise_id=$2 AND feedback->>'mode' IS DISTINCT FROM 'reflection' ORDER BY created_at DESC LIMIT 1",
+      [user, id],
+    )
+  ).rows[0];
+  const verifiedInsight = learningInsight(e, attempt);
+  const fallback = `${e.hints[Math.min(help.level - 1, e.hints.length - 1)]}\n\n${verifiedInsight ? verifiedInsight.question + "\n\n" : ""}${e.lesson}\n\nTry explaining the expected result for one small input in your own words. Live AI tutoring is not configured; this is an authored hint.`;
   const url = process.env.TUTOR_API_URL,
     key = process.env.TUTOR_API_KEY,
     model = process.env.TUTOR_MODEL;
@@ -37,6 +45,7 @@ export async function tutor(
     });
   }
   const context = {
+    verifiedInsight,
     exercise: publicExercise(e),
     background: progress.background,
     skills: progress.skills,

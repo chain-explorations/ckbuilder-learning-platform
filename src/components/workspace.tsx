@@ -24,6 +24,8 @@ import type { PublicExercise } from "@/lib/types";
 import { api } from "./platform";
 import ChainProject from "./chain-project";
 import TransactionInspector from "./transaction-inspector";
+import KnowledgeStudio from "./knowledge-studio";
+import { capacityTrace } from "@/lib/capacity-trace";
 loader.config({ paths: { vs: "/monaco/vs" } });
 const previewOrigin =
   process.env.NEXT_PUBLIC_PREVIEW_ORIGIN || "http://localhost:3027";
@@ -62,6 +64,7 @@ export default function Workspace({
     [question, setQuestion] = useState(""),
     [messages, setMessages] = useState<{ role: string; text: string }[]>([]),
     [thinking, setThinking] = useState(false),
+    [insight, setInsight] = useState<any>(null),
     [input, setInput] = useState(
       '{"dataBytes": 0, "lockArgsBytes": 20, "typeArgsBytes": null}',
     ),
@@ -93,6 +96,7 @@ export default function Workspace({
     setLoaded(false);
     setDirty(false);
     setResult(null);
+    setInsight(null);
     setAnswer("");
     setMessages([]);
     setLanguage(e.language);
@@ -287,6 +291,7 @@ export default function Workspace({
             return;
           }
           setResult(job.result);
+          if (!job.result?.passed) loadInsight();
           setOutput(
             job.result?.diagnostics || job.result?.feedback || "Run finished",
           );
@@ -311,6 +316,7 @@ export default function Workspace({
         requestKey: crypto.randomUUID(),
       });
       setResult(r);
+      if (!r.passed && e.kind === "quiz") loadInsight();
       await onProgress();
     } catch (err) {
       onNotice((err as Error).message);
@@ -331,9 +337,14 @@ export default function Workspace({
       onNotice((err as Error).message);
     }
   }
-  async function ask() {
-    if (!question.trim() || thinking) return;
-    const text = question;
+  async function loadInsight() {
+    try {
+      setInsight(await api("learning/insight?exerciseId=" + e.id));
+    } catch {}
+  }
+  async function ask(prompt?: string) {
+    const text = prompt || question;
+    if (!text.trim() || thinking) return;
     setQuestion("");
     setThinking(true);
     setMessages((v) => [
@@ -381,6 +392,10 @@ export default function Workspace({
       setThinking(false);
     }
   }
+  let sampleCapacity = null;
+  try {
+    sampleCapacity = capacityTrace(JSON.parse(input));
+  } catch {}
   const coding = playground || e.kind === "code" || e.kind === "checkpoint";
   return (
     <div className="learning-workspace">
@@ -457,6 +472,36 @@ export default function Workspace({
                 ? "This exercise runs native Rust. It does not claim CKB-VM execution."
                 : "Preview is for exploration. Server verification awards XP."}
           </p>
+          {e.id === "m1-2" && sampleCapacity && (
+            <div className="lesson-note insight-panel">
+              <Lightbulb size={18} />
+              <div>
+                <b>Trace your sample cell</b>
+                <p>
+                  {sampleCapacity.base} base + {sampleCapacity.lock} lock +{" "}
+                  {sampleCapacity.data} data + {sampleCapacity.type} type ={" "}
+                  <strong>{sampleCapacity.total} CKB minimum</strong>.
+                </p>
+                <small>
+                  This explains the sample input; hidden grading cases stay
+                  private.
+                </small>
+              </div>
+            </div>
+          )}
+          {insight && (
+            <div className="lesson-note insight-panel">
+              <Lightbulb size={18} />
+              <div>
+                <b>A question to test your model</b>
+                <p>{insight.observation}</p>
+                <p>{insight.question}</p>
+                <a href={insight.source.url} target="_blank" rel="noreferrer">
+                  Check the source ↗
+                </a>
+              </div>
+            </div>
+          )}
           <button className="text-button" onClick={() => hint(false)}>
             <Lightbulb size={15} /> Give me a hint
           </button>
@@ -734,6 +779,18 @@ export default function Workspace({
           </p>
         </aside>
       </div>
+      {authenticated && !playground && e.kind !== "explain" && (
+        <KnowledgeStudio
+          exercise={e}
+          notify={onNotice}
+          coach={(explanation) =>
+            ask(
+              "Please challenge this explanation with a counterexample and one question; do not write a replacement explanation: " +
+                explanation,
+            )
+          }
+        />
+      )}
       {e.moduleId === "m6" && (
         <ChainProject authenticated={authenticated} notify={onNotice} />
       )}

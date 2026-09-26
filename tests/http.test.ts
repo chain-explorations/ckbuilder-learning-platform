@@ -102,6 +102,45 @@ test(
         ).status,
         409,
       );
+      const cardBody =
+        "A cell is immutable once committed. A transaction consumes its live input and creates a new output for the next state; the old input remains in history.";
+      assert.equal((await request("knowledge/library")).status, 200);
+      const draft = await (
+        await request("knowledge/draft", {
+          exerciseId: "m1-1",
+          body: cardBody,
+          showAlias: false,
+        })
+      ).json();
+      assert.equal(draft.status, "draft");
+      assert.equal(
+        (await (await request("knowledge/mine?exerciseId=m1-1")).json()).body,
+        cardBody,
+      );
+      assert.deepEqual(await (await request("knowledge/library")).json(), []);
+      const pending = await (
+        await request("knowledge/submit", { exerciseId: "m1-1" })
+      ).json();
+      assert.equal(pending.status, "pending");
+      assert.deepEqual(await (await request("knowledge/library")).json(), []);
+      await pool.query(
+        "UPDATE knowledge_cards SET status='published' WHERE id=$1",
+        [pending.id],
+      );
+      const cards = await (await request("knowledge/library")).json();
+      assert.equal(cards.length, 1);
+      assert.equal(cards[0].body, cardBody);
+      assert.equal(cards[0].alias, null);
+      assert.equal("user_id" in cards[0], false);
+      assert.equal(
+        (
+          await (
+            await request("knowledge/withdraw", { exerciseId: "m1-1" })
+          ).json()
+        ).status,
+        "rejected",
+      );
+      assert.deepEqual(await (await request("knowledge/library")).json(), []);
       const tutor = await request("tutor", {
         exerciseId: "m1-2",
         message: "What does capacity mean?",
@@ -130,6 +169,7 @@ test(
         await pool.query("BEGIN");
         try {
           for (const table of [
+            "knowledge_cards",
             "xp_events",
             "jobs",
             "attempts",

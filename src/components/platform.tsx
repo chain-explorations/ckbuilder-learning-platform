@@ -28,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { PublicExercise } from "@/lib/types";
+import KnowledgeLibrary from "./knowledge-library";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
   loading: () => <div className="empty">Opening your workspace…</div>,
@@ -76,6 +77,7 @@ const navigation = [
   ["Today", LayoutDashboard],
   ["Learning Path", Compass],
   ["Practice", Target],
+  ["Knowledge", BookOpen],
   ["Playground", Code2],
   ["Squads", Users],
   ["Leaderboard", Trophy],
@@ -690,6 +692,8 @@ function Shell() {
               </section>
             ))}
           </section>
+        ) : tab === "Knowledge" ? (
+          <KnowledgeLibrary />
         ) : tab === "Leaderboard" ? (
           <Leaderboard />
         ) : tab === "Squads" ? (
