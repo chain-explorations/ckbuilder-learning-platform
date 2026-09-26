@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { PublicExercise } from "@/lib/types";
 import KnowledgeLibrary from "./knowledge-library";
+import SquadDiscussion from "./squad-discussion";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
   loading: () => <div className="empty">Opening your workspace…</div>,
@@ -697,7 +698,7 @@ function Shell() {
         ) : tab === "Leaderboard" ? (
           <Leaderboard />
         ) : tab === "Squads" ? (
-          <Squads profile={profile} notify={setNotice} login={login} />
+          <Squads profile={profile} notify={setNotice} login={login} exercises={modules.flatMap((m)=>[...m.exercises,m.checkpoint])} />
         ) : (
           <section className="page">
             <p className="eyebrow">YOUR BUILDER IDENTITY</p>
@@ -1089,10 +1090,12 @@ function Squads({
   profile,
   notify,
   login,
+  exercises,
 }: {
   profile: Profile | null;
   notify: (s: string) => void;
   login: () => void;
+  exercises: PublicExercise[];
 }) {
   const [squads, setSquads] = useState<any[]>([]),
     [name, setName] = useState(""),
@@ -1234,6 +1237,7 @@ function Squads({
                     )}
                   </div>
                 ))}
+              <SquadDiscussion squadId={s.id} exercises={exercises} notify={notify} />
               <h3>This week, something clicked.</h3>
               <form
                 onSubmit={(e) => {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { ccc } from "@ckb-ccc/core";
 import pg from "pg";
+import { promoteCard } from "../src/lib/knowledge-promotion";
 const base = process.env.APP_TEST_URL;
 test(
   "HTTP wallet session, replay defense, private persistence, XP, tutor fallback and worker outage",
@@ -13,7 +14,7 @@ test(
       "0x" + randomBytes(32).toString("hex"),
     );
     let cookie = "",
-      user = "";
+      user = "", squadId = "";
     async function request(path: string, body?: unknown, origin = base!) {
       return fetch(base + "/api/" + path, {
         method: body === undefined ? "GET" : "POST",
@@ -132,6 +133,10 @@ test(
       assert.equal(cards[0].body, cardBody);
       assert.equal(cards[0].alias, null);
       assert.equal("user_id" in cards[0], false);
+      await promoteCard(pool,pending.id,"Reviewed the explanation against the CKB source.");
+      const lesson = await (await request("knowledge/lesson?exerciseId=m1-1")).json();
+      assert.equal(lesson.body,cardBody);
+      assert.equal(lesson.alias,null);
       assert.equal(
         (
           await (
@@ -141,6 +146,14 @@ test(
         "rejected",
       );
       assert.deepEqual(await (await request("knowledge/library")).json(), []);
+      assert.equal(await (await request("knowledge/lesson?exerciseId=m1-1")).json(),null);
+      const squad = await (await request("squads/create",{name:"HTTP study circle",weeklyGoal:3})).json();
+      squadId = squad.id;
+      assert.equal((await request("squads/discussion?squadId="+squadId)).status,200);
+      const claim = await (await request("squads/discussion",{squadId,exerciseId:"m1-1",phase:"claim",parentId:null,body:"The input cell becomes dead and the output cell is the new live state."})).json();
+      assert.equal(claim.phase,"claim");
+      assert.equal((await request("squads/discussion",{squadId,exerciseId:"m1-1",phase:"challenge",parentId:claim.id,body:"Could I update the same cell instead of consuming it?"})).status,400);
+      assert.equal((await (await request("squads/discussion?squadId="+squadId)).json()).length,1);
       const tutor = await request("tutor", {
         exerciseId: "m1-2",
         message: "What does capacity mean?",
@@ -168,6 +181,7 @@ test(
       if (user) {
         await pool.query("BEGIN");
         try {
+          if (squadId) await pool.query("DELETE FROM squads WHERE id=$1",[squadId]);
           for (const table of [
             "knowledge_cards",
             "xp_events",

@@ -1,11 +1,11 @@
-# AI learning and knowledge sharing slice
+# AI learning and knowledge sharing
 
-The learning loop adds three narrowly connected capabilities:
+This branch connects five learning capabilities:
 
-1. The latest trusted attempt yields a tentative concept insight. A sample capacity trace makes the arithmetic inspectable without exposing hidden tests. A known wrong answer can identify a specific mental-model error; other failures become a sourced question without claiming a diagnosis. The tutor sees the same insight and remains available through authored fallback when the provider is absent.
-2. A learner can teach back an exercise, invite an AI counterexample, save a private draft, and explicitly submit it after independent success. Review status is durable in PostgreSQL and creates no XP.
-3. An operator checks the explanation and source before publication. The public library includes only published, current-version cards and optional aliases. Authors can withdraw cards without waiting for an operator.
+1. Trusted failed attempts yield cautious, sourced hypotheses and a sample capacity trace. The tutor sees that context and provides a guided question, with authored fallback if no provider is configured.
+2. Learners teach back an exercise, ask the tutor for a counterexample, and keep drafts private.
+3. Independently passed explanations can be submitted for human review, published in a source-linked library, and withdrawn by their authors. These actions award no XP.
+4. Invite-only squads discuss an authored exercise using claim → challenge by another member → synthesis by the original author. Posts are member-only and never include private workspaces or tutor chats automatically.
+5. An operator can promote one published, current-version explanation per exercise into a supplemental lesson note. Withdrawal or curriculum version changes suppress it automatically. Authored graders and core lessons stay versioned in source.
 
-The next slices can add paired squad discussion, reviewed promotion of excellent explanations into lessons, and controlled evaluation of delayed transfer. No model decides competitive scores or publishes content.
-
-Verification targets: isolated PostgreSQL tests for draft privacy, independent-pass gating, review visibility and version invalidation; pure tests for cautious insight wording; typecheck, authored content validation and production build. Human review and real model quality remain operational gates.
+No model publishes content, grades code, or awards competitive points. The local app has no live AI credentials; model response quality and spending require separate provider evaluation. The operator commands and deployment conditions are in README.md.

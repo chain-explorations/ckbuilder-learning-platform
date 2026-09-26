@@ -123,4 +123,15 @@ npm run knowledge:review -- <card-uuid> approve
 npm run knowledge:review -- <card-uuid> reject "Explain the correction needed"
 ```
 
-The operator must check the explanation against the linked source and example before approving. The review command is never exposed as a browser endpoint. AI can coach and help learners refine their words; it cannot publish knowledge automatically. This first slice does not yet run structured squad debates or promote shared explanations into authored curriculum. Those require separate product and moderation work.
+The operator must check the explanation against the linked source and example before approving. The review command is never exposed as a browser endpoint. AI can coach and help learners refine their words; it cannot publish knowledge automatically. Squad members can now run a structured, exercise-linked claim → peer challenge → author synthesis discussion. Posts are visible only to current members, stay separate from private code and tutor chat, and earn no XP. The weekly discussion has a per-member rate limit and a squad size cap. Existing squad reporting and owner removal controls apply.
+
+## Promoting reviewed explanations into lessons
+
+After a card is published, an operator can check it against the linked source and make it a supplemental note on that exercise. Only one promoted note is shown per exercise. The authored lesson, answer key, and grader stay in source control. The note disappears automatically if the author withdraws the card or the exercise version changes. The operator can remove the promotion without changing the published library card.
+
+```sh
+npm run knowledge:promote -- <published-card-uuid> promote "Checked against the linked CKB source and example"
+npm run knowledge:promote -- <published-card-uuid> remove
+```
+
+Promotion is an operator-only command, not a learner API or AI decision. The database must first be migrated with `npm run db:migrate`. A real AI provider is still optional and has not been configured or evaluated in this local environment; authored teaching and the structured peer flow remain functional without one.

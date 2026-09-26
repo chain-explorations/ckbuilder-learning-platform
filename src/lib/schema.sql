@@ -36,3 +36,23 @@ CREATE TABLE IF NOT EXISTS knowledge_cards (
  UNIQUE(user_id,exercise_id)
 );
 CREATE INDEX IF NOT EXISTS knowledge_cards_public ON knowledge_cards(updated_at DESC) WHERE status='published';
+CREATE TABLE IF NOT EXISTS squad_discussion_posts (
+ id uuid PRIMARY KEY,
+ squad_id uuid NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL REFERENCES users(id),
+ exercise_id text NOT NULL,
+ phase text NOT NULL CHECK(phase IN ('claim','challenge','synthesis')),
+ parent_id uuid REFERENCES squad_discussion_posts(id),
+ body text NOT NULL CHECK(char_length(body) BETWEEN 30 AND 1200),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ CHECK((phase='claim' AND parent_id IS NULL) OR (phase<>'claim' AND parent_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS squad_one_synthesis_per_challenge ON squad_discussion_posts(parent_id) WHERE phase='synthesis';
+CREATE INDEX IF NOT EXISTS squad_discussion_recent ON squad_discussion_posts(squad_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS knowledge_promotions (
+ card_id uuid PRIMARY KEY REFERENCES knowledge_cards(id) ON DELETE CASCADE,
+ exercise_id text NOT NULL UNIQUE,
+ exercise_version integer NOT NULL,
+ review_note text NOT NULL,
+ promoted_at timestamptz NOT NULL DEFAULT now()
+);

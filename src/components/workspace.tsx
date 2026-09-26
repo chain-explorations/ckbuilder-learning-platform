@@ -65,6 +65,7 @@ export default function Workspace({
     [messages, setMessages] = useState<{ role: string; text: string }[]>([]),
     [thinking, setThinking] = useState(false),
     [insight, setInsight] = useState<any>(null),
+    [lessonNote, setLessonNote] = useState<{body:string;alias:string|null;source:{url:string;title:string}}|null>(null),
     [input, setInput] = useState(
       '{"dataBytes": 0, "lockArgsBytes": 20, "typeArgsBytes": null}',
     ),
@@ -392,6 +393,14 @@ export default function Workspace({
       setThinking(false);
     }
   }
+  useEffect(() => {
+    let active = true;
+    setLessonNote(null);
+    if (!playground) api("knowledge/lesson?exerciseId=" + e.id)
+      .then((note) => { if (active) setLessonNote(note); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [e.id, playground]);
   let sampleCapacity = null;
   try {
     sampleCapacity = capacityTrace(JSON.parse(input));
@@ -447,6 +456,12 @@ export default function Workspace({
               <p>{e.lesson}</p>
             </div>
           </div>
+          {lessonNote && <div className="lesson-note promoted-lesson">
+            <BookLabel />
+            <div><b>From the builder knowledge library</b><p>{lessonNote.body}</p>
+              <small>{lessonNote.alias ? `By ${lessonNote.alias} · ` : ""}Reviewed and added to this lesson · <a href={lessonNote.source.url} target="_blank" rel="noreferrer">Check source ↗</a></small>
+            </div>
+          </div>}
           <h3>Connect the concepts</h3>
           <div className="concept-tags">
             {e.concepts.map((c) => (

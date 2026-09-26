@@ -2259,3 +2259,15 @@ input[type="checkbox"] {
 .knowledge-card h2 { font-size: 20px; }
 .knowledge-body { white-space: pre-wrap; line-height: 1.65; }
 .insight-panel { margin: 18px 0; }
+.squad-discussion { margin: 30px 0; padding: 22px; background: #f5f8f3; border: 1px solid #dbe5d8; border-radius: 18px; }
+.squad-discussion h3 { margin: 6px 0; }
+.squad-discussion select, .squad-discussion textarea { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #cbd8cc; border-radius: 10px; background: white; color: #16231c; font: inherit; }
+.squad-discussion textarea { min-height: 100px; }
+.squad-discussion label { display: block; margin: 18px 0 8px; }
+.discussion-threads { display: grid; gap: 12px; margin-top: 20px; }
+.discussion-claim { background: white; border: 1px solid #dbe5d8; border-radius: 12px; padding: 16px; }
+.discussion-claim p, .discussion-reply p, .discussion-synthesis p { white-space: pre-wrap; line-height: 1.55; }
+.discussion-reply { margin: 14px 0 0 18px; border-left: 3px solid #a8c6a0; padding-left: 14px; }
+.discussion-synthesis { margin: 12px 0 0 18px; border-left: 3px solid #42a65d; padding-left: 14px; }
+.promoted-lesson { border-color: #9ed0a7; background: #f0f8ee; }
+.promoted-lesson p { white-space: pre-wrap; }

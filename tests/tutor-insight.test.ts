@@ -5,16 +5,18 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { Store } from "../src/lib/store";
 import { tutor } from "../src/lib/tutor";
+import { promoteCard } from "../src/lib/knowledge-promotion";
 const url = process.env.TEST_DATABASE_URL;
+const cleanUrl = url ? (() => {const u=new URL(url);u.searchParams.delete("options");return u.toString();})() : undefined;
 test(
   "tutor grounds its next question in a trusted mistake and an authored source",
   { skip: !url },
   async () => {
     const schema = "test_" + randomUUID().replaceAll("-", "");
-    const admin = new pg.Pool({ connectionString: url });
+    const admin = new pg.Pool({ connectionString: cleanUrl });
     await admin.query(`CREATE SCHEMA ${schema}`);
     const pool = new pg.Pool({
-      connectionString: url,
+      connectionString: cleanUrl,
       options: `-c search_path=${schema}`,
     });
     const originalFetch = globalThis.fetch;
@@ -47,6 +49,10 @@ test(
           },
         ],
       );
+      const cardId = randomUUID();
+      const sharedExplanation = "The counter changes by consuming the old cell and creating a new output cell; the old cell remains as dead history and is never edited in place.";
+      await pool.query("INSERT INTO knowledge_cards(id,user_id,exercise_id,exercise_version,body,status) VALUES($1,$2,'m1-1',1,$3,'published')",[cardId,user,sharedExplanation]);
+      await promoteCard(pool,cardId,"Reviewed against the linked CKB documentation.");
       const store = new Store(pool);
       delete process.env.TUTOR_API_URL;
       const fallback = await (
@@ -75,6 +81,7 @@ test(
       assert.match(await response.text(), /Check the input cell/);
       assert.match(prompt, /in-place update model/);
       assert.match(prompt, /docs.nervos.org/);
+      assert.match(prompt, /dead history/);
     } finally {
       globalThis.fetch = originalFetch;
       [

@@ -13,6 +13,8 @@ import { getStore, HttpError } from "@/lib/store";
 import { assertOrigin, filesSchema, idSchema } from "@/lib/validation";
 import { tutor } from "@/lib/tutor";
 import { learningInsight } from "@/lib/learning-insight";
+import { discussionPosts, createDiscussionPost } from "@/lib/squad-discussion";
+import { promotedLesson } from "@/lib/knowledge-promotion";
 import {
   myCard,
   saveDraft,
@@ -117,6 +119,10 @@ async function handle(
         maxAge: 604800,
       });
       return res;
+    }
+    if (path === "knowledge/lesson" && !post) {
+      const id = idSchema.parse(url.searchParams.get("exerciseId"));
+      return json(await promotedLesson(store.pool, id));
     }
     if (path === "knowledge/library" && !post)
       return json(
@@ -456,6 +462,18 @@ async function handle(
       );
     }
     if (path === "squads" && !post) return json(await store.squads(user.id));
+    if (path === "squads/discussion" && !post) {
+      const squad = z.uuid().parse(url.searchParams.get("squadId"));
+      return json(await discussionPosts(store.pool,user.id,squad));
+    }
+    if (path === "squads/discussion" && post) {
+      const p = z.object({
+        squadId:z.uuid(),exerciseId:idSchema,phase:z.enum(["claim","challenge","synthesis"]),
+        parentId:z.uuid().nullable(),body:z.string().trim().min(30).max(1200),
+      }).parse(body);
+      await store.rate(user.id,"squad-discussion",30,1440);
+      return json(await createDiscussionPost(store.pool,user.id,p.squadId,p.exerciseId,p.phase,p.parentId,p.body));
+    }
     if (path === "squads/create" && post) {
       const p = z
         .object({
