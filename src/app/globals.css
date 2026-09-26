@@ -2305,3 +2305,11 @@ input[type="checkbox"] {
 .progressive-path .exercise-card h3 { font-size:16px; }
 .progressive-path .exercise-card > span:last-child { font-size:12px; }
 .progressive-path .path-module-body > .help { font-size:12px; }
+.knowledge-sample { max-width:820px; padding:28px; margin-top:30px; }
+.knowledge-sample h2 { font-size:23px; margin:14px 0 10px; }
+.knowledge-sample .knowledge-body { font-size:15px; color:#3b4937; }
+.knowledge-sample > a { display:inline-block; margin-top:10px; }
+.knowledge-sample-steps { margin-top:24px; padding-top:18px; border-top:1px solid var(--line); }
+.knowledge-sample-steps summary { cursor:pointer; color:#35552f; font-weight:600; }
+.knowledge-sample-steps div { margin-top:16px; padding-left:14px; border-left:3px solid #9fc391; }
+.knowledge-sample-steps div p { margin:5px 0 0; line-height:1.6; }
