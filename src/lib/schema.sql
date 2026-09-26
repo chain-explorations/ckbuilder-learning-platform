@@ -1,0 +1,24 @@
+CREATE TABLE IF NOT EXISTS users (
+ id uuid PRIMARY KEY, identity text NOT NULL, sign_type text NOT NULL, alias text NOT NULL,
+ background text, goal text, minutes integer NOT NULL DEFAULT 20 CHECK(minutes BETWEEN 5 AND 120),
+ leaderboard boolean NOT NULL DEFAULT false, onboarded boolean NOT NULL DEFAULT false,
+ created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(identity,sign_type)
+);
+CREATE TABLE IF NOT EXISTS challenges (id uuid PRIMARY KEY, payload jsonb NOT NULL, used boolean NOT NULL DEFAULT false, expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS workspaces (id text NOT NULL,user_id uuid NOT NULL REFERENCES users(id),files jsonb NOT NULL,revision integer NOT NULL DEFAULT 1,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(user_id,id));
+CREATE TABLE IF NOT EXISTS assistance (user_id uuid REFERENCES users(id),exercise_id text NOT NULL,level integer NOT NULL DEFAULT 0, revealed boolean NOT NULL DEFAULT false,PRIMARY KEY(user_id,exercise_id));
+CREATE TABLE IF NOT EXISTS attempts (id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),exercise_id text NOT NULL,version integer NOT NULL,passed boolean NOT NULL,assisted boolean NOT NULL,concepts jsonb NOT NULL,feedback jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS xp_events (id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),award_key text NOT NULL,points integer NOT NULL CHECK(points>0),attempt_id uuid NOT NULL REFERENCES attempts(id),created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(user_id,award_key));
+CREATE TABLE IF NOT EXISTS jobs (id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),exercise_id text NOT NULL,request_key uuid NOT NULL,files jsonb NOT NULL,status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','passed','failed','error')),kind text NOT NULL DEFAULT 'submit',result jsonb,claimed_at timestamptz,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(user_id,request_key));
+CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(created_at) WHERE status='queued';
+CREATE INDEX IF NOT EXISTS attempts_user ON attempts(user_id,created_at);
+CREATE TABLE IF NOT EXISTS tutor_messages (id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),exercise_id text NOT NULL,role text NOT NULL,content text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS squads (id uuid PRIMARY KEY,owner_id uuid NOT NULL REFERENCES users(id),name text NOT NULL,invite_hash text NOT NULL UNIQUE,weekly_goal integer NOT NULL DEFAULT 5 CHECK(weekly_goal BETWEEN 1 AND 100),created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS memberships (squad_id uuid REFERENCES squads(id) ON DELETE CASCADE,user_id uuid REFERENCES users(id),share_progress boolean NOT NULL DEFAULT false,joined_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(squad_id,user_id));
+CREATE TABLE IF NOT EXISTS reflections (id uuid PRIMARY KEY,squad_id uuid REFERENCES squads(id) ON DELETE CASCADE,user_id uuid REFERENCES users(id),body text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS reports (id uuid PRIMARY KEY,reporter_id uuid REFERENCES users(id),squad_id uuid REFERENCES squads(id) ON DELETE CASCADE,body text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS service_events (id uuid PRIMARY KEY,user_id uuid REFERENCES users(id),kind text NOT NULL,metadata jsonb NOT NULL DEFAULT '{}',created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS worker_health (id text PRIMARY KEY,heartbeat timestamptz NOT NULL,runtime text NOT NULL);
+CREATE TABLE IF NOT EXISTS counter_projects (user_id uuid PRIMARY KEY REFERENCES users(id),tx_hash text NOT NULL,value text NOT NULL,block_number text,updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS chain_receipts (id uuid PRIMARY KEY,user_id uuid REFERENCES users(id),network text NOT NULL,tx_hash text NOT NULL,block_number text,value text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(network,tx_hash));

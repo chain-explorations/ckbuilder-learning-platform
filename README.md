@@ -1,0 +1,110 @@
+# CKBuilder learning platform
+
+A separate Next.js application beside the existing CKBuilder study material. Six modules contain 60 authored exercises and six checkpoints. The learning loop includes a wallet-owned account, a short diagnostic, deterministic recommendations, browser coding, isolated grading, contextual tutoring, off-chain XP, private study squads, and a counter capstone.
+
+## Local application
+
+Requires Node 24 and Docker for PostgreSQL. No funded wallet is needed for login.
+
+```sh
+npm ci
+cp .env.example .env
+docker compose up -d db
+npm run db:migrate
+npm run dev
+```
+
+In a second terminal in this directory:
+
+```sh
+npm run preview
+```
+
+Open **http://localhost:3026**. The independent browser preview runs at **http://localhost:3027**. `.env` is read by both Next.js and the Node scripts. Do not commit it. Port 55439 is the local PostgreSQL port; the example password is for this loopback-only development database.
+
+Use JoyID or UTXO Global's CKB signer, then sign the server-issued message. A connection alone does not authenticate. Accounts are keyed by verified signing identity and scheme, not by unverified addresses. Switching identities signs out the previous account. Registration never requests seed phrases or sends a transaction.
+
+The wallet chooser and native CKB cryptographic login are checked locally. Real JoyID passkey and UTXO Global extension signature flows still require a human wallet smoke test before a public pilot.
+
+## What works without external services
+
+- Browse lessons, search concepts, edit multiple files, run TypeScript/CCC previews, and export ZIP projects.
+- With PostgreSQL: wallet sessions, quizzes, diagnostics, autosaved work, reflections, XP ledger, mastery states, opt-in leaderboards, squad invitations, progress visibility, owner removal, and reports.
+- Authored hints and ordinary practice remain available without AI credentials. Tutor conversation history is persisted.
+- Hinted success is retained in learning evidence. Multiple hints trigger independent transfer practice; hinted attempts do not establish mastery.
+- A solution reveal marks that exercise assisted permanently. A changed batch task or counter-decrement task lets the learner demonstrate transfer independently. Its award belongs to the original exercise family, so it cannot create extra XP.
+
+TypeScript preview results never award XP. The UI reports an offline grader when no healthy isolated worker is available.
+
+## Authoritative grading on Linux
+
+Run workers on a dedicated Linux host with Docker and **gVisor `runsc` registered as a runtime**. The worker refuses to start without it. Do not mount Docker's socket into the web app or preview service.
+
+```sh
+docker build -t ckbuilder-runner:1 -f worker/Dockerfile worker
+npm run worker
+```
+
+Give the worker its own database credential and restrict network access to the database and container runtime. It needs no wallet or AI credential. The app and worker must run the same curriculum version. Publish the app only after reference validation passes; content and tests are versioned in source.
+
+Each job has a disposable `runsc` container, no network, a read-only image and source mount, a non-root user, no capabilities, one CPU, 768 MiB memory, 128-process limit, bounded temporary storage, and time/output limits. Expected answers and scoring remain in the worker supervisor. Source files cannot supply package manifests or new dependencies. Rust compiles offline with pinned manifests and the image's lockfiles; CKB tasks produce RISC-V binaries and run actual transaction fixtures using `ckb-testtool` and CKB-VM.
+
+Worker heartbeats gate job admission. PostgreSQL claims jobs with `SKIP LOCKED`; stale running jobs become recoverable errors. Attempts and XP commit in the same transaction. Duplicate request IDs and retries cannot duplicate awards. Run jobs do not award XP.
+
+Docker Desktop on this Mac does not expose `runsc`. The application therefore keeps authoritative submissions offline here. `validate:runner` runs only repository-authored reference code in ordinary Docker to check the compiler and VM. **That command does not prove gVisor isolation and is not a learner-code fallback.** A Linux worker deployment and sandbox acceptance run remain release gates.
+
+## Counter capstone on a local development chain
+
+The bootstrap downloads the official CKB 0.208.0 release and checks its GitHub asset SHA-256. Alternatively provide `CKB_BINARY` pointing to an installed official binary. Configuration, chain data, and receipts stay under ignored `artifacts/devnet`; global offckb settings are untouched. RPC and P2P bind to loopback.
+
+```sh
+npm run devnet
+```
+
+In another terminal:
+
+```sh
+docker build -t ckbuilder-runner:1 -f worker/Dockerfile worker
+npm run validate:runner
+npm run devnet:deploy
+```
+
+Set `CKBUILDER_DEVNET=1` in `.env`, then restart the app. In any module-six workspace, create a counter and propose the next value. The capstone contract supports zero-valued creation and exact checked increments with one input/output per script group. Receipts are stored only after chain commitment. A pinned genesis check prevents the public offckb fixture key from being used on another network.
+
+The local chain is an optional runtime dependency during deployment, but devnet execution is required to finish the capstone. It does not require the learner's real wallet funds. The reviewed capstone contract lives in `contracts/counter/main.rs`; the learner's introductory script graders are separate fixture exercises.
+
+After a committed devnet increment, the UI offers an optional testnet completion marker. It prepares a 200 CKB self-owned cell, displays its destination and fee, then requires the learner to click **Sign and broadcast with wallet**. The backend separately verifies commitment and the recent random marker. No testnet step was executed during automated development. A faucet or missing funds must not block local completion. No mainnet path exists.
+
+## Tutor configuration
+
+Set `TUTOR_API_URL` to an approved OpenAI-compatible chat-completions endpoint, `TUTOR_API_KEY`, and `TUTOR_MODEL`. This sends the current learner background, reviewed lesson, recent diagnostics, current files, and conversation context to that provider. Choose and disclose the provider before a pilot; keep the key server-side. Requests are capped at 30 per learner per hour, with a 30-second timeout and an output-token limit. The prompt requests guided hints and citations; model adherence is not a scoring authority. Missing credentials and failed requests return authored help.
+
+Live model quality, token cost, and provider behavior remain unverified until a provider is configured.
+
+## Verification
+
+See [the observed verification record](VERIFICATION.md) and [implementation ledger](IMPLEMENTATION.md) for current evidence and release gates.
+
+```sh
+npm run typecheck
+npm run validate:content
+TEST_DATABASE_URL=postgres://ckbuilder:ckbuilder_local@127.0.0.1:55439/ckbuilder npm test
+# Start the app first. HTTP test expects the grader to be offline and tutor unconfigured.
+APP_TEST_URL=http://localhost:3026 TEST_DATABASE_URL=postgres://ckbuilder:ckbuilder_local@127.0.0.1:55439/ckbuilder npm test
+npm run validate:runner
+npm run build
+```
+
+Database tests create an isolated temporary schema and remove only that schema. The HTTP test creates its own wallet identity and removes its own test account. No existing user data is reset. `validate:runner` compiles authored Rust, executes valid/invalid CKB-VM fixtures, validates CCC imports, and exports the capstone binary. `REFERENCE_IDS` can select affected reference exercises during development.
+
+Before the pilot, validate a real Linux `runsc` job end to end, both wallet providers, HTTPS cookies across deployed origins, live AI fallbacks, accessibility with assistive technology, and the optional testnet flow with a human signer. Recruit the planned 15–20-person pilot only after these gates.
+
+## Operations and deployment
+
+`npm run ops:report` prints aggregate learning and service metrics: verified first activity, return after seven days, independent checkpoint passes, delayed repeated success, grading latency, and quota usage. Infrastructure and AI spend must be joined with provider billing; XP and return counts are not learning-outcome measures by themselves.
+
+Deploy the web app, preview service, PostgreSQL, Linux workers, and optional local-chain service as separate processes. Use HTTPS, set `APP_ORIGIN` and build-time `NEXT_PUBLIC_PREVIEW_ORIGIN` to distinct origins, and proxy the preview port without forwarding app cookies. Prefer a separate registrable domain for preview. Keep PostgreSQL private and back it up. Use per-service credentials, proxy request limits, logs with no code/signature payloads, and image digests from the validated build. The sample compose file starts only local PostgreSQL and provisions no paid service.
+
+Private code and tutor chats never appear in squad responses. Public rankings expose aliases and points only and require opt-in; wallet control does not prove one-person uniqueness. Reports are stored for an operator to triage (`reports` table); no automated moderation verdict or external message is sent. Establish moderation coverage and retention policy before inviting learners. Keep reports unresolved until human review; the report metric intentionally counts all stored reports.
+
+Learning concepts and tests are in `src/lib/curriculum.ts`. Each exercise includes its content version and official documentation sources. Source study material remains in the parent workspace, especially weeks one and two. The practice-focused teaching direction follows the approved research on own-word explanations, progressive hints, deliberate practice, and small study groups. This implementation makes no claim to be the first CKB learning platform.
