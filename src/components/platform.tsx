@@ -30,6 +30,7 @@ import {
 import type { PublicExercise } from "@/lib/types";
 import KnowledgeLibrary from "./knowledge-library";
 import SquadDiscussion from "./squad-discussion";
+import ProgressivePath from "./progressive-path";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
   loading: () => <div className="empty">Opening your workspace…</div>,
@@ -514,11 +515,11 @@ function Shell() {
                   </button>
                 </div>
                 <div className="module-list">
-                  {modules.slice(0, 3).map((m, i) => (
+                  {modules.filter((m) => m.id === next?.moduleId).slice(0, 1).map((m) => (
                     <ModuleRow
                       key={m.id}
                       module={m}
-                      index={i}
+                      index={modules.findIndex((item) => item.id === m.id)}
                       completed={completed}
                       onClick={() =>
                         start(
@@ -607,92 +608,7 @@ function Shell() {
             </footer>
           </section>
         ) : tab === "Learning Path" || tab === "Practice" ? (
-          <section className="page">
-            <p className="eyebrow">
-              {tab === "Practice"
-                ? "GET YOUR REPS IN"
-                : "YOUR KNOWLEDGE, CONNECTED"}
-            </p>
-            <h1>
-              {tab === "Practice"
-                ? "Make understanding a habit."
-                : "A path from curious to capable."}
-            </h1>
-            <p className="subtitle">
-              Six modules. Repeated practice. Skills you can explain and apply.
-            </p>
-            {modules.map((m, i) => (
-              <section className="path-module" key={m.id}>
-                <div className="section-heading">
-                  <div>
-                    <span className="eyebrow">
-                      MODULE {String(i + 1).padStart(2, "0")}
-                      {i > 0 ? " · BUILDS ON MODULE " + i : ""}
-                    </span>
-                    <h2>{m.title}</h2>
-                    <p>{m.description}</p>
-                  </div>
-                  <span className="pill">
-                    {m.exercises.filter((e) => completed.includes(e.id)).length}
-                    /10 complete
-                  </span>
-                </div>
-                <div className="exercise-grid">
-                  {m.exercises.map((e, j) => (
-                    <button
-                      className="exercise-card"
-                      key={e.id}
-                      onClick={() => start(e)}
-                    >
-                      <span
-                        className={
-                          "exercise-icon " +
-                          (completed.includes(e.id) ? "complete" : "")
-                        }
-                      >
-                        {completed.includes(e.id) ? (
-                          <Check size={18} />
-                        ) : e.kind === "code" ? (
-                          <Code2 size={18} />
-                        ) : (
-                          <BookOpen size={18} />
-                        )}
-                      </span>
-                      <small>
-                        {String(j + 1).padStart(2, "0")} /{" "}
-                        {e.kind === "explain"
-                          ? "REFLECT"
-                          : e.language === "ckb"
-                            ? "CKB-VM"
-                            : e.kind.toUpperCase()}
-                      </small>
-                      <h3>{e.title}</h3>
-                      <span>
-                        {e.kind === "code"
-                          ? "30 XP"
-                          : e.kind === "quiz"
-                            ? "10 XP"
-                            : "Build understanding"}{" "}
-                        <ArrowUpRight size={15} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <button
-                  className="checkpoint"
-                  onClick={() => start(m.checkpoint)}
-                >
-                  <Trophy size={19} />
-                  <span>
-                    Ready to test yourself? <b>{m.checkpoint.title}</b>
-                  </span>
-                  <span>
-                    100 XP <ArrowRight size={16} />
-                  </span>
-                </button>
-              </section>
-            ))}
-          </section>
+          <ProgressivePath key={tab} modules={modules} completed={completed} next={next} practice={tab === "Practice"} start={start} />
         ) : tab === "Knowledge" ? (
           <KnowledgeLibrary />
         ) : tab === "Leaderboard" ? (
@@ -712,47 +628,22 @@ function Shell() {
                     <p>
                       Level {profile.level} · {profile.xp} XP
                     </p>
-                    <ProfileForm
-                      profile={profile}
-                      save={async (p) => {
-                        await api("profile", p);
-                        await refresh();
-                        setNotice("Profile updated.");
-                      }}
-                    />
+                    <details className="progress-details">
+                      <summary>Edit profile and sharing</summary>
+                      <ProfileForm
+                        profile={profile}
+                        save={async (p) => {
+                          await api("profile", p);
+                          await refresh();
+                          setNotice("Profile updated.");
+                        }}
+                      />
+                    </details>
                     <button className="text-button" onClick={logout}>
                       <LogOut size={15} /> Sign out
                     </button>
                   </section>
-                  <section className="card">
-                    <h2>Skill evidence</h2>
-                    <p>
-                      Independent practice and delayed recall build mastery.
-                    </p>
-                    {profile.skills.map((s) => (
-                      <div className="skill-row" key={s.concept}>
-                        <span>{s.concept}</span>
-                        <span
-                          className={"skill-state " + s.state.replace(" ", "-")}
-                        >
-                          {s.state}
-                        </span>
-                      </div>
-                    ))}
-                    <h3>Badges</h3>
-                    <div className="badge-list">
-                      {profile.badges.length ? (
-                        profile.badges.map((b) => (
-                          <span className="pill" key={b}>
-                            <Trophy size={14} />
-                            {b}
-                          </span>
-                        ))
-                      ) : (
-                        <p>Your first badge is a challenge away.</p>
-                      )}
-                    </div>
-                  </section>
+                  <SkillEvidence profile={profile} next={next} start={start} />
                 </div>
               </>
             ) : (
@@ -865,6 +756,20 @@ function ModuleRow({
       <ChevronRight size={19} />
     </button>
   );
+}
+function SkillEvidence({profile,next,start}:{profile:Profile;next?:PublicExercise;start:(exercise:PublicExercise)=>void}) {
+  const priority=(state:string)=>state==="review due"?0:state==="practicing"?1:state==="new"?2:3;
+  const ranked=[...profile.skills].sort((a,b)=>priority(a.state)-priority(b.state));
+  const focus=ranked.slice(0,3);
+  const demonstrated=profile.skills.filter((skill)=>skill.state==="demonstrated").length;
+  return <section className="card skill-evidence">
+    <p className="eyebrow">SKILL EVIDENCE</p><h2>{focus.length?"What to strengthen next":"Build your first skill"}</h2>
+    <p>{demonstrated} demonstrated · {profile.skills.length-demonstrated} still growing</p>
+    {next && <button className="skill-next" onClick={()=>start(next)}><span><small>YOUR NEXT STEP</small><strong>{next.title}</strong></span><ArrowRight size={18}/></button>}
+    {focus.map((skill)=><div className="skill-row" key={skill.concept}><span>{skill.concept}</span><span className={"skill-state "+skill.state.replace(" ","-")}>{skill.state}</span></div>)}
+    {profile.skills.length>focus.length && <details className="progress-details"><summary>See all {profile.skills.length} skills</summary><div>{ranked.slice(3).map((skill)=><div className="skill-row" key={skill.concept}><span>{skill.concept}</span><span className={"skill-state "+skill.state.replace(" ","-")}>{skill.state}</span></div>)}</div></details>}
+    <details className="progress-details"><summary>Badges · {profile.badges.length}</summary><div className="badge-list">{profile.badges.length?profile.badges.map((badge)=><span className="pill" key={badge}><Trophy size={14}/>{badge}</span>):<p>Your first badge is a challenge away.</p>}</div></details>
+  </section>;
 }
 function ConnectEmpty({ login }: { login: () => void }) {
   return (
@@ -1022,6 +927,7 @@ function Onboarding({
   );
 }
 function Leaderboard() {
+  const [showAll, setShowAll] = useState(false);
   const [period, setPeriod] = useState("week"),
     [rows, setRows] = useState<{ id: string; alias: string; xp: number }[]>([]),
     [error, setError] = useState("");
@@ -1040,13 +946,13 @@ function Leaderboard() {
       <div className="segmented">
         <button
           className={period === "week" ? "selected" : ""}
-          onClick={() => setPeriod("week")}
+          onClick={() => {setPeriod("week");setShowAll(false);}}
         >
           This week
         </button>
         <button
           className={period === "all" ? "selected" : ""}
-          onClick={() => setPeriod("all")}
+          onClick={() => {setPeriod("all");setShowAll(false);}}
         >
           All time
         </button>
@@ -1058,7 +964,7 @@ function Leaderboard() {
           <span>XP</span>
         </div>
         {rows.length ? (
-          rows.map((r, i) => (
+          (showAll ? rows : rows.slice(0, 5)).map((r, i) => (
             <div className="leader-row" key={r.id}>
               <b>{String(i + 1).padStart(2, "0")}</b>
               <span>
@@ -1078,6 +984,7 @@ function Leaderboard() {
           </div>
         )}
       </div>
+      {rows.length > 5 && <button className="text-button list-reveal" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? "Show top five" : `Show all ${rows.length} builders`}</button>}
       <p className="help">
         Weekly scores reset Monday at 00:00 UTC. Rankings represent
         wallet-linked accounts, not verified unique people.
@@ -1198,6 +1105,8 @@ function Squads({
                 </div>
                 <Users size={25} />
               </div>
+              <details className="squad-expand">
+                <summary>Open squad space · {s.members.length} members · discussion and weekly goal</summary>
               <label className="check-label">
                 <input
                   type="checkbox"
@@ -1279,6 +1188,7 @@ function Squads({
               >
                 Report a problem
               </button>
+              </details>
             </section>
           ))}
         </>

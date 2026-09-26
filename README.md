@@ -135,3 +135,7 @@ npm run knowledge:promote -- <published-card-uuid> remove
 ```
 
 Promotion is an operator-only command, not a learner API or AI decision. The database must first be migrated with `npm run db:migrate`. A real AI provider is still optional and has not been configured or evaluated in this local environment; authored teaching and the structured peer flow remain functional without one.
+
+## Progressive discovery in the interface
+
+Learning Path and Practice open on the recommended challenge and current module. The module map, remaining exercises, and checkpoints remain available through explicit controls. Profile highlights skills needing attention, with full skill evidence, badges, and account settings expandable. The knowledge library, leaderboard, and squad spaces reveal longer lists only on request. Search and direct exercise navigation still provide access to every authored activity.

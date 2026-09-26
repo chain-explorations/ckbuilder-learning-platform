@@ -2271,3 +2271,37 @@ input[type="checkbox"] {
 .discussion-synthesis { margin: 12px 0 0 18px; border-left: 3px solid #42a65d; padding-left: 14px; }
 .promoted-lesson { border-color: #9ed0a7; background: #f0f8ee; }
 .promoted-lesson p { white-space: pre-wrap; }
+/* Progressive discovery keeps the next action visible and the full map optional. */
+.path-focus { display:flex; align-items:center; justify-content:space-between; gap:28px; padding:26px; margin:28px 0; background:#edf4e8; }
+.path-focus h2 { margin:6px 0; font-size:23px; }
+.path-focus p { max-width:640px; line-height:1.55; color:#687664; }
+.path-focus .button { white-space:nowrap; }
+.path-heading { margin-top:34px; }
+.progressive-module { margin:12px 0; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:#fffefa; }
+.path-module-toggle { display:flex; align-items:center; gap:16px; width:100%; padding:18px 22px; border:0; background:transparent; text-align:left; cursor:pointer; }
+.path-module-copy { display:grid; gap:4px; flex:1; min-width:0; }
+.path-module-copy strong { color:#2b3c28; font-size:17px; }
+.path-module-copy small { color:#7d8a76; font-size:12px; }
+.path-module-meter { width:95px; height:7px; border-radius:99px; background:#e4eada; overflow:hidden; }
+.path-module-meter > span { display:block; height:100%; background:#70b963; }
+.chevron-open { transform:rotate(180deg); }
+.path-module-body { border-top:1px solid var(--line); padding:22px; }
+.path-module-body .exercise-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.path-reveal { margin:18px 0 4px; }
+.progress-details { margin-top:18px; border-top:1px solid var(--line); padding-top:14px; }
+.progress-details summary { cursor:pointer; color:#35552f; font-weight:600; font-size:13px; }
+.progress-details[open] summary { margin-bottom:14px; }
+.skill-evidence { padding:25px; }
+.skill-next { display:flex; align-items:center; justify-content:space-between; width:100%; padding:15px; margin:18px 0 10px; border:1px solid #c9dfc3; border-radius:11px; background:#eff6eb; text-align:left; color:#304d2c; }
+.skill-next span { display:grid; gap:5px; }
+.skill-next small { font-size:10px; letter-spacing:1px; }
+@media (max-width:800px) { .path-focus { align-items:flex-start; flex-direction:column; } .path-module-body .exercise-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:520px) { .path-module-body .exercise-grid { grid-template-columns:1fr; } .path-module-meter { display:none; } .path-module-toggle { padding:16px; } }
+.library-reveal, .list-reveal { margin-top:22px; }
+.squad-expand { border-top:1px solid var(--line); margin-top:18px; padding-top:18px; }
+.squad-expand summary { color:#35552f; font-weight:600; cursor:pointer; }
+.squad-expand[open] summary { margin-bottom:20px; }
+.progressive-path .exercise-card small { font-size:11px; letter-spacing:.05em; }
+.progressive-path .exercise-card h3 { font-size:16px; }
+.progressive-path .exercise-card > span:last-child { font-size:12px; }
+.progressive-path .path-module-body > .help { font-size:12px; }

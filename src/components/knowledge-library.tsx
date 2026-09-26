@@ -13,7 +13,8 @@ type Card = {
 export default function KnowledgeLibrary() {
   const [cards, setCards] = useState<Card[]>([]),
     [filter, setFilter] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [showAll, setShowAll] = useState(false);
   useEffect(() => {
     api("knowledge/library")
       .then(setCards)
@@ -37,14 +38,14 @@ export default function KnowledgeLibrary() {
         <input
           type="search"
           value={filter}
-          onChange={(event) => setFilter(event.target.value)}
+          onChange={(event) => { setFilter(event.target.value); setShowAll(false); }}
           placeholder="Try cells, capacity, scripts…"
         />
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="knowledge-grid">
         {shown.length ? (
-          shown.map((card) => (
+          (showAll ? shown : shown.slice(0, filter ? 6 : 3)).map((card) => (
             <article className="card knowledge-card" key={card.id}>
               <span className="tag">{card.concept}</span>
               <h2>{card.title}</h2>
@@ -67,6 +68,7 @@ export default function KnowledgeLibrary() {
           </div>
         )}
       </div>
+      {shown.length > (filter ? 6 : 3) && <button className="text-button library-reveal" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer explanations" : `Explore all ${shown.length} explanations`}</button>}
     </section>
   );
 }
