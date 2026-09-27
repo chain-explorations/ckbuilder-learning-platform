@@ -35,6 +35,7 @@ type Props = {
   onNotice: (s: string) => void;
   onNext: () => void;
   onDirtyChange: (dirty: boolean) => void;
+  onBrowseVideos: (topic?: string) => void;
 };
 export default function Workspace({
   exercise: e,
@@ -44,6 +45,7 @@ export default function Workspace({
   onNotice,
   onNext,
   onDirtyChange,
+  onBrowseVideos,
 }: Props) {
   const [language, setLanguage] = useState(e.language),
     [files, setFiles] = useState<Record<string, string>>({
@@ -437,6 +439,40 @@ export default function Workspace({
             {e.concepts.map((c) => (
               <span key={c}>{c}</span>
             ))}
+          </div>
+          <div className="related-video">
+            <span className="related-video-icon">
+              <Play size={13} fill="currentColor" />
+            </span>
+            <div>
+              <b>Want to see it explained?</b>
+              <span>Explore videos related to this topic.</span>
+            </div>
+            <button
+              aria-label="Open related CKB videos"
+              title="Open related videos"
+              onClick={() =>
+                onBrowseVideos(
+                  e.concepts.some((concept) => /cell|capacity/i.test(concept))
+                    ? "Cells & capacity"
+                    : e.concepts.some((concept) =>
+                          /transaction|fee|witness/i.test(concept),
+                        )
+                      ? "Transactions"
+                      : e.concepts.some((concept) =>
+                            /rust|script|ckb-vm/i.test(concept),
+                          )
+                        ? "Scripts"
+                        : e.concepts.some((concept) =>
+                              /ccc|typescript/i.test(concept),
+                            )
+                          ? "CCC"
+                          : "All topics",
+                )
+              }
+            >
+              <ArrowRight size={15} />
+            </button>
           </div>
           <h3>Go to the source</h3>
           {e.sources.map((s) => (

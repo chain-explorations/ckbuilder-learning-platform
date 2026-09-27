@@ -149,9 +149,7 @@ async function handle(
         .object({
           alias: z.string().trim().min(2).max(40).optional(),
           leaderboard: z.boolean().optional(),
-          background: z
-            .enum(["Web development", "Ethereum", "Solana", "Bitcoin", "CKB"])
-            .optional(),
+          background: z.string().trim().min(1).max(120).optional(),
           goal: z.string().max(120).optional(),
           minutes: z.number().int().min(5).max(120).optional(),
           onboarded: z.boolean().optional(),

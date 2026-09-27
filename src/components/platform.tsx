@@ -23,11 +23,13 @@ import {
   Target,
   Trophy,
   Users,
+  Video,
   Wallet,
   X,
   Zap,
 } from "lucide-react";
 import type { PublicExercise } from "@/lib/types";
+import VideoLibrary, { featured as featuredVideo } from "./video-library";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
   loading: () => <div className="empty">Opening your workspace…</div>,
@@ -76,6 +78,7 @@ const navigation = [
   ["Today", LayoutDashboard],
   ["Learning Path", Compass],
   ["Practice", Target],
+  ["Videos", Video],
   ["Playground", Code2],
   ["Squads", Users],
   ["Leaderboard", Trophy],
@@ -122,14 +125,18 @@ function Shell() {
   const [modules, setModules] = useState<Module[]>([]),
     [profile, setProfile] = useState<Profile | null>(null),
     [tab, setTab] = useState("Today"),
+    [videoTopic, setVideoTopic] = useState("All topics"),
     [exercise, setExercise] = useState<PublicExercise | null>(null),
     [notice, setNotice] = useState(""),
     [menu, setMenu] = useState(false),
     [busy, setBusy] = useState(false),
+    [searchOpen, setSearchOpen] = useState(false),
     [search, setSearch] = useState(""),
+    [searchCategory, setSearchCategory] = useState("All"),
     [onboard, setOnboard] = useState(false),
     [template, setTemplate] = useState("m1-2"),
     [workspaceDirty, setWorkspaceDirty] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
   function canLeave() {
     if (
       workspaceDirty &&
@@ -147,6 +154,31 @@ function Shell() {
     setProfile(s.profile || null);
     if (s.authenticated) account.current = s.identity;
     return s;
+  }, []);
+  useEffect(() => {
+    if (searchOpen) searchInput.current?.focus();
+  }, [searchOpen]);
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      } else if (
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !["INPUT", "TEXTAREA"].includes(
+          (event.target as HTMLElement | null)?.tagName || "",
+        )
+      ) {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === "Escape") {
+        setSearchOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
   useEffect(() => {
     api("curriculum")
@@ -213,14 +245,69 @@ function Shell() {
     setExercise(null);
     setMenu(false);
     setSearch("");
+    setSearchOpen(false);
   }
   function start(e: PublicExercise) {
     if (!canLeave()) return;
     setExercise(e);
     setTab("Practice");
     setSearch("");
+    setSearchOpen(false);
+  }
+  function browseVideos(topic = "All topics") {
+    if (!canLeave()) return;
+    setVideoTopic(topic);
+    setTab("Videos");
+    setExercise(null);
+    setMenu(false);
+    setSearch("");
+    setSearchOpen(false);
   }
   const all = modules.flatMap((m) => [...m.exercises, m.checkpoint]);
+  const videoTopics = [
+    "Cells & capacity",
+    "Transactions",
+    "Scripts",
+    "CCC",
+    "Rust",
+  ];
+  const query = search.trim().toLowerCase();
+  const searchResults = [
+    ...modules.map((module) => ({
+      kind: "Modules",
+      title: module.title,
+      detail: module.description,
+      action: () => navigate("Learning Path"),
+      icon: Layers,
+    })),
+    ...all.map((item) => ({
+      kind: "Lessons",
+      title: item.title,
+      detail: item.concepts.join(" · "),
+      action: () => start(item),
+      icon: Code2,
+    })),
+    {
+      kind: "Videos",
+      title: featuredVideo.title,
+      detail: `${featuredVideo.creator} · ${featuredVideo.topics.join(" · ")}`,
+      action: () => browseVideos(featuredVideo.topics[0]),
+      icon: Video,
+    },
+    ...videoTopics.map((topic) => ({
+      kind: "Videos",
+      title: topic,
+      detail: "Topic video shelf",
+      action: () => browseVideos(topic),
+      icon: Video,
+    })),
+  ].filter((item) => {
+    const categoryMatches =
+      searchCategory === "All" || item.kind === searchCategory;
+    const queryMatches =
+      !query || `${item.title} ${item.detail}`.toLowerCase().includes(query);
+    return categoryMatches && queryMatches;
+  });
   const completed = profile?.completed || [];
   const next = profile?.next.exercise || modules[0]?.exercises[0];
   return (
@@ -236,12 +323,22 @@ function Shell() {
         >
           <X size={20} />
         </button>
-        <a className="brand" href="#" onClick={() => navigate("Today")}>
-          <span className="brand-mark">
-            <Layers size={24} />
-          </span>
-          CKBuilder<span className="brand-dot">.</span>
-        </a>
+        <div className="sidebar-brand-row">
+          <a className="brand" href="#" onClick={() => navigate("Today")}>
+            <span className="brand-mark">
+              <Layers size={24} />
+            </span>
+            CKBuilder<span className="brand-dot">.</span>
+          </a>
+          <button
+            className="sidebar-search icon-button"
+            aria-label="Search lessons, topics and videos"
+            title="Search · ⌘K"
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search size={19} />
+          </button>
+        </div>
         <div className="workspace-label">YOUR LEARNING SPACE</div>
         <nav>
           {navigation.map(([name, Icon]) => (
@@ -289,18 +386,6 @@ function Shell() {
             <b>{exercise ? exercise.title : tab}</b>
           </div>
           <div className="header-actions">
-            <div className="search">
-              <Search size={16} />
-              <input
-                aria-label="Search exercises"
-                placeholder="Find a concept…"
-                value={search}
-                onChange={(e) => {
-                  if (!workspaceDirty || canLeave()) setSearch(e.target.value);
-                }}
-              />
-              <kbd>/</kbd>
-            </div>
             <button
               className="wallet-button"
               onClick={profile ? () => navigate("Profile") : login}
@@ -328,30 +413,7 @@ function Shell() {
             </button>
           </div>
         )}
-        {search ? (
-          <section className="page">
-            <p className="eyebrow">EXERCISE SEARCH</p>
-            <h1>Follow your curiosity.</h1>
-            <div className="exercise-list">
-              {all
-                .filter((e) =>
-                  (e.title + " " + e.concepts.join(" "))
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                )
-                .map((e) => (
-                  <button key={e.id} onClick={() => start(e)}>
-                    <Code2 size={18} />
-                    <span>
-                      {e.title}
-                      <small>{e.concepts.join(" · ")}</small>
-                    </span>
-                    <ArrowRight size={18} />
-                  </button>
-                ))}
-            </div>
-          </section>
-        ) : exercise ? (
+        {exercise ? (
           <Workspace
             key={(profile?.id || "guest") + exercise.id}
             exercise={exercise}
@@ -359,6 +421,7 @@ function Shell() {
             onProgress={refresh}
             onNotice={setNotice}
             onDirtyChange={setWorkspaceDirty}
+            onBrowseVideos={browseVideos}
             onNext={() => {
               refresh().then((s) => {
                 if (s.profile) start(s.profile.next.exercise);
@@ -403,9 +466,17 @@ function Shell() {
               onProgress={refresh}
               onNotice={setNotice}
               onDirtyChange={setWorkspaceDirty}
+              onBrowseVideos={browseVideos}
               onNext={() => {}}
             />
           </>
+        ) : tab === "Videos" ? (
+          <VideoLibrary
+            topic={videoTopic}
+            topics={["All topics", ...videoTopics]}
+            onTopic={setVideoTopic}
+            onPractice={() => navigate("Practice")}
+          />
         ) : tab === "Today" ? (
           <section className="page">
             <div className="page-heading">
@@ -756,6 +827,91 @@ function Shell() {
           </section>
         )}
       </main>
+      {searchOpen && (
+        <div
+          className="search-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSearchOpen(false);
+          }}
+        >
+          <section
+            className="search-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search CKBuilder"
+          >
+            <div className="search-modal-input">
+              <Search size={19} aria-hidden="true" />
+              <input
+                ref={searchInput}
+                aria-label="Search lessons, topics and videos"
+                placeholder="Search lessons, topics and videos…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <kbd>ESC</kbd>
+              <button
+                className="search-modal-close"
+                aria-label="Close search"
+                onClick={() => setSearchOpen(false)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="search-categories" aria-label="Search categories">
+              {["All", "Lessons", "Videos", "Modules"].map((category) => (
+                <button
+                  key={category}
+                  className={searchCategory === category ? "active" : ""}
+                  aria-pressed={searchCategory === category}
+                  onClick={() => setSearchCategory(category)}
+                >
+                  {category}
+                </button>
+              ))}
+              <span className="search-shortcut">⌘ K</span>
+            </div>
+            <div className="search-results" aria-label="Search results">
+              {searchResults.length ? (
+                searchResults.slice(0, 12).map((result, index) => {
+                  const ResultIcon = result.icon;
+                  return (
+                    <button
+                      className="search-result"
+                      key={`${result.kind}-${result.title}-${index}`}
+                      onClick={result.action}
+                    >
+                      <span className="search-result-icon">
+                        <ResultIcon size={17} />
+                      </span>
+                      <span className="search-result-copy">
+                        <span>{result.title}</span>
+                        <small>{result.detail}</small>
+                      </span>
+                      <span className="search-result-kind">{result.kind}</span>
+                      <ArrowRight size={16} />
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="search-no-results">
+                  <Search size={20} />
+                  <span>No results for “{search}”</span>
+                  <small>
+                    Try a concept like cells, capacity, Rust or transactions.
+                  </small>
+                </div>
+              )}
+            </div>
+            <footer className="search-modal-footer">
+              <span>Search lessons, modules and video topics</span>
+              <span>
+                <kbd>ESC</kbd> Close search
+              </span>
+            </footer>
+          </section>
+        </div>
+      )}
       {onboard && profile && (
         <Onboarding
           profile={profile}
@@ -931,18 +1087,77 @@ function Onboarding({
   close: () => void;
   complete: (p: unknown) => Promise<void>;
 }) {
-  const [background, setBackground] = useState(
-      profile.background || "Web development",
+  const backgrounds = [
+    "Web development",
+    "Ethereum",
+    "Solana",
+    "Bitcoin",
+    "CKB",
+  ];
+  const goals = [
+    "Build my first CKB application",
+    "Write and understand CKB scripts",
+    "Move an existing idea to CKB",
+  ];
+  const times = [10, 20, 30, 60];
+  const initialBackground = !profile.background
+    ? backgrounds[0]
+    : backgrounds.includes(profile.background)
+      ? profile.background
+      : "Other";
+  const initialGoal = !profile.goal
+    ? goals[0]
+    : goals.includes(profile.goal)
+      ? profile.goal
+      : "Other";
+  const initialMinutes = times.includes(profile.minutes) ? profile.minutes : 20;
+  const [step, setStep] = useState(0),
+    [background, setBackground] = useState(initialBackground),
+    [customBackground, setCustomBackground] = useState(
+      initialBackground === "Other" ? profile.background || "" : "",
     ),
-    [goal, setGoal] = useState(
-      profile.goal || "Build my first CKB application",
+    [goal, setGoal] = useState(initialGoal),
+    [customGoal, setCustomGoal] = useState(
+      initialGoal === "Other" ? profile.goal || "" : "",
     ),
-    [minutes, setMinutes] = useState(profile.minutes),
+    [minutes, setMinutes] = useState(initialMinutes),
+    [useCustomMinutes, setUseCustomMinutes] = useState(
+      !times.includes(profile.minutes),
+    ),
+    [customMinutes, setCustomMinutes] = useState(
+      times.includes(profile.minutes) ? "" : String(profile.minutes),
+    ),
     [error, setError] = useState("");
+
+  const options = (
+    values: (string | number)[],
+    selected: string | number,
+    choose: (value: string) => void,
+  ) => (
+    <div
+      className="onboarding-options"
+      role="radiogroup"
+      aria-labelledby="onboarding-prompt"
+    >
+      {[...values.map(String), "Other"].map((value) => (
+        <label className="onboarding-option" key={value}>
+          <input
+            type="radio"
+            name={`onboarding-${step}`}
+            value={value}
+            checked={selected === value}
+            onChange={() => choose(value)}
+          />
+          <span>{value === "Other" ? "Other / fill in the gap" : value}</span>
+        </label>
+      ))}
+    </div>
+  );
+
   return (
     <div className="modal-backdrop">
       <section
-        className="modal"
+        className="modal onboarding-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
@@ -951,6 +1166,7 @@ function Onboarding({
           aria-label="Close setup"
           className="modal-close icon-button"
           onClick={close}
+          type="button"
         >
           <X />
         </button>
@@ -958,59 +1174,162 @@ function Onboarding({
           <Compass />
         </span>
         <p className="eyebrow">LET’S FIND YOUR STARTING POINT</p>
+        <div
+          className="onboarding-progress"
+          aria-label={`Step ${step + 1} of 3`}
+        >
+          <span>STEP {String(step + 1).padStart(2, "0")} OF 03</span>
+          <div className="onboarding-progress-track">
+            {[0, 1, 2].map((index) => (
+              <span className={index <= step ? "active" : ""} key={index} />
+            ))}
+          </div>
+        </div>
         <h2 id="onboarding-title">A path that starts with you.</h2>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setError("");
+            if (
+              step === 0 &&
+              background === "Other" &&
+              !customBackground.trim()
+            ) {
+              setError("Tell us a little about your background to continue.");
+              return;
+            }
+            if (step === 1 && goal === "Other" && !customGoal.trim()) {
+              setError("Tell us what you want to learn or build.");
+              return;
+            }
+            if (step < 2) {
+              setStep(step + 1);
+              return;
+            }
+            const chosenMinutes = useCustomMinutes
+              ? Number(customMinutes)
+              : minutes;
+            if (
+              !Number.isInteger(chosenMinutes) ||
+              chosenMinutes < 5 ||
+              chosenMinutes > 120
+            ) {
+              setError("Choose 5–120 minutes for your daily practice time.");
+              return;
+            }
             try {
-              await complete({ background, goal, minutes });
+              await complete({
+                background:
+                  background === "Other" ? customBackground.trim() : background,
+                goal: goal === "Other" ? customGoal.trim() : goal,
+                minutes: chosenMinutes,
+              });
             } catch (e) {
               setError((e as Error).message);
             }
           }}
         >
-          <label>
-            I’m coming from
-            <select
-              value={background}
-              onChange={(e) => setBackground(e.target.value)}
-            >
-              {["Web development", "Ethereum", "Solana", "Bitcoin", "CKB"].map(
-                (v) => (
-                  <option key={v}>{v}</option>
-                ),
+          {step === 0 ? (
+            <>
+              <h3>What brings you here?</h3>
+              <p className="onboarding-prompt" id="onboarding-prompt">
+                Which experience should we build on?
+              </p>
+              {options(backgrounds, background, setBackground)}
+              {background === "Other" && (
+                <label className="onboarding-custom-answer">
+                  Your background
+                  <input
+                    autoFocus
+                    maxLength={120}
+                    placeholder="For example, I’m new to blockchain…"
+                    value={customBackground}
+                    onChange={(e) => setCustomBackground(e.target.value)}
+                  />
+                </label>
               )}
-            </select>
-          </label>
-          <label>
-            I want to
-            <select value={goal} onChange={(e) => setGoal(e.target.value)}>
-              <option>Build my first CKB application</option>
-              <option>Write and understand CKB scripts</option>
-              <option>Move an existing idea to CKB</option>
-            </select>
-          </label>
-          <label>
-            Daily practice time
-            <select
-              value={minutes}
-              onChange={(e) => setMinutes(Number(e.target.value))}
-            >
-              {[10, 20, 30, 60].map((v) => (
-                <option value={v} key={v}>
-                  {v} minutes
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="help">
-            Begin with a short concept check and a coding task. Already
-            comfortable? Try a module checkpoint.
+            </>
+          ) : step === 1 ? (
+            <>
+              <h3>What do you want to do?</h3>
+              <p className="onboarding-prompt" id="onboarding-prompt">
+                We’ll use this to shape your learning path.
+              </p>
+              {options(goals, goal, setGoal)}
+              {goal === "Other" && (
+                <label className="onboarding-custom-answer">
+                  Your goal
+                  <input
+                    autoFocus
+                    maxLength={120}
+                    placeholder="Describe what you want to learn or build…"
+                    value={customGoal}
+                    onChange={(e) => setCustomGoal(e.target.value)}
+                  />
+                </label>
+              )}
+            </>
+          ) : (
+            <>
+              <h3>How much time feels right?</h3>
+              <p className="onboarding-prompt" id="onboarding-prompt">
+                A steady routine beats a long session.
+              </p>
+              {options(
+                times,
+                useCustomMinutes ? "Other" : String(minutes),
+                (value) => {
+                  if (value === "Other") {
+                    setUseCustomMinutes(true);
+                  } else {
+                    setMinutes(Number(value));
+                    setUseCustomMinutes(false);
+                  }
+                },
+              )}
+              {useCustomMinutes && (
+                <label className="onboarding-custom-answer">
+                  Minutes per day
+                  <input
+                    className="onboarding-custom-time"
+                    type="number"
+                    min={5}
+                    max={120}
+                    value={customMinutes}
+                    onChange={(e) => setCustomMinutes(e.target.value)}
+                  />
+                </label>
+              )}
+            </>
+          )}
+          <p className="help onboarding-help">
+            {step === 2
+              ? "You can change your goal and practice time later in Profile."
+              : "Choose a suggested answer or tell us in your own words."}
           </p>
-          <button className="button dark full">
-            Find my starting point <ArrowRight size={17} />
-          </button>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="onboarding-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="onboarding-actions">
+            {step > 0 && (
+              <button
+                className="button outlined"
+                onClick={() => {
+                  setError("");
+                  setStep(step - 1);
+                }}
+                type="button"
+              >
+                Back
+              </button>
+            )}
+            <button className="button dark full" type="submit">
+              {step === 2 ? "Find my starting point" : "Continue"}{" "}
+              <ArrowRight size={17} />
+            </button>
+          </div>
         </form>
       </section>
     </div>
