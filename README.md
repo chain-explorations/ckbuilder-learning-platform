@@ -36,6 +36,16 @@ The wallet chooser and native CKB cryptographic login are checked locally. Real 
 
 TypeScript preview results never award XP. The UI reports an offline grader when no healthy isolated worker is available.
 
+## From course preview to builder project
+
+`/course` is a public overview of the six-module path. Visitors can inspect the first lesson without a wallet; signing a wallet message is needed only to save progress. The guest lesson and current Builder Lab prompt remain readable if PostgreSQL is unavailable.
+
+After an independent pass on the module-six code checkpoint and a committed local-devnet counter increment, a learner can publish a project page at `/p/<id>`. Publishing is explicit. The page snapshots the **exact files from the passed grader job**, the learner's explanation, and the separately committed devnet receipt. It does not use files edited after the pass. The receipt belongs to CKBuilder's reviewed counter contract, not to the learner's submitted script; both the editor and public page say so. Alias display is optional, and the learner can update or withdraw the page. Publishing includes the source snapshot, so the learner must review it for personal information first. No wallet identity or tutor conversation is published.
+
+Community → Builder Labs presents one authored, applied prompt per UTC week. A learner can save a private reflection and optional HTTPS artifact link, revisit a related exercise, and ask a squad for critique. Entries are self-reported and earn no XP or mastery credit. The initial four prompts rotate; add and review further prompts before a longer pilot. This is a continuation loop, not a verified opportunity marketplace or mentoring service.
+
+The lab links to the live CKB GitHub issues and discussions and Nervos Talk for possible next contributions. It does not cache listings or label any specific item open; learners must check current status at the source.
+
 ## Authoritative grading on Linux
 
 Run workers on a dedicated Linux host with Docker and **gVisor `runsc` registered as a runtime**. The worker refuses to start without it. Do not mount Docker's socket into the web app or preview service.

@@ -10,6 +10,12 @@ const reports = {
     "SELECT exercise_id,count(*)::int attempts,count(*) FILTER(WHERE passed AND NOT assisted)::int independent_passes FROM attempts WHERE exercise_id LIKE '%-11' GROUP BY exercise_id",
   delayedRecall:
     "SELECT count(*)::int delayed_independent_passes FROM attempts a WHERE a.passed AND NOT a.assisted AND EXISTS(SELECT 1 FROM attempts b WHERE b.user_id=a.user_id AND b.exercise_id=a.exercise_id AND b.passed AND NOT b.assisted AND b.created_at<a.created_at-interval '1 day')",
+  publishedProjects:
+    "SELECT count(*)::int published_projects FROM project_portfolios",
+  builderIterations:
+    "SELECT count(DISTINCT user_id)::int participating_learners,count(*)::int saved_iterations FROM builder_challenge_entries WHERE created_at>now()-interval '28 days'",
+  postProjectReturn:
+    "SELECT count(DISTINCT e.user_id)::int returned_to_builder_lab_after_seven_days FROM builder_challenge_entries e JOIN project_portfolios p ON p.user_id=e.user_id WHERE e.created_at>=p.published_at+interval '7 days'",
   queue:
     "SELECT status,count(*)::int jobs,avg(extract(epoch FROM claimed_at-created_at))::float average_wait_seconds FROM jobs GROUP BY status",
   grading:

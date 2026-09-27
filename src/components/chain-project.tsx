@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ccc } from "@ckb-ccc/connector-react";
 import { ArrowRight, Layers, RefreshCw } from "lucide-react";
 import { api } from "./platform";
+import ProjectPortfolio from "./project-portfolio";
 export default function ChainProject({
   authenticated,
   notify,
@@ -238,6 +239,9 @@ export default function ChainProject({
                 Verify testnet confirmation
               </button>
             </details>
+          )}
+          {state?.project && BigInt(state.project.value) > 0n && (
+            <ProjectPortfolio notify={notify} />
           )}
         </>
       )}

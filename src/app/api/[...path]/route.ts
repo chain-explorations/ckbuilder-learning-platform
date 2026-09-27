@@ -23,6 +23,14 @@ import {
   withdrawCard,
 } from "@/lib/knowledge";
 import { counterTransaction, deployment } from "@/lib/devnet";
+import {
+  myPortfolio,
+  publicPortfolio,
+  publishPortfolio,
+  withdrawPortfolio,
+  verifiedCapstoneSource,
+} from "@/lib/portfolio";
+import { currentBuilderChallenge, myBuilderEntries, saveBuilderEntry } from "@/lib/builder-challenges";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const cookie =
@@ -66,8 +74,16 @@ async function handle(
       if (!e) throw new HttpError(404, "Exercise not found");
       return json(publicExercise(e));
     }
+    if (path === "builder-challenge/current" && !post)
+      return json(currentBuilderChallenge());
     const store = getStore(),
       token = req.cookies.get(cookie)?.value || "";
+    if (path.startsWith("portfolio/public/") && !post) {
+      const id = z.uuid().parse(path.slice("portfolio/public/".length));
+      const portfolio = await publicPortfolio(store.pool, id);
+      if (!portfolio) throw new HttpError(404, "Project not found");
+      return json(portfolio);
+    }
     if (path === "auth/challenge" && post) {
       const p = z
         .object({
@@ -153,6 +169,38 @@ async function handle(
         "Connect your wallet and sign in to save progress.",
       );
     if (post) await store.rate(user.id, "mutation", 120, 1);
+    if (path === "portfolio/mine" && !post)
+      return json(await myPortfolio(store.pool, user.id));
+    if (path === "portfolio/source" && !post)
+      return json(await verifiedCapstoneSource(store.pool, user.id));
+    if (path === "portfolio/publish" && post) {
+      const p = z.object({
+        title: z.string().trim().min(4).max(100),
+        explanation: z.string().trim().min(80).max(2000),
+        showAlias: z.boolean(),
+      }).parse(body);
+      return json(await publishPortfolio(store.pool, user.id, p.title, p.explanation, p.showAlias));
+    }
+    if (path === "portfolio/withdraw" && post) {
+      await withdrawPortfolio(store.pool, user.id);
+      return json({ ok: true });
+    }
+    if (path === "builder-challenge/mine" && !post)
+      return json(await myBuilderEntries(store.pool, user.id));
+    if (path === "builder-challenge/submit" && post) {
+      const p = z.object({
+        challengeId: z.string().min(1).max(60),
+        reflection: z.string().trim().min(80).max(2000),
+        artifactUrl: z.union([
+          z.literal(""),
+          z.url().max(500).refine((value) => {
+            const link = new URL(value);
+            return link.protocol === "https:" && !link.username && !link.password;
+          }),
+        ]),
+      }).parse(body);
+      return json(await saveBuilderEntry(store.pool, user.id, p.challengeId, p.reflection, p.artifactUrl || null));
+    }
     if (path === "auth/logout" && post) {
       await store.logout(token);
       const res = json({ ok: true });

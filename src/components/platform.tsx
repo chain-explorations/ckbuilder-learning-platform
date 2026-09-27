@@ -32,6 +32,7 @@ import type { PublicExercise } from "@/lib/types";
 import VideoLibrary, { featured as featuredVideo } from "./video-library";
 import KnowledgeLibrary from "./knowledge-library";
 import SquadDiscussion from "./squad-discussion";
+import BuilderLab from "./builder-lab";
 import ProgressivePath from "./progressive-path";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
@@ -151,7 +152,7 @@ function Shell() {
   }
   const account = useRef("");
   const learnTabs = ["Learning Path", "Knowledge", "Videos"];
-  const communityTabs = ["Leaderboard", "Squads"];
+  const communityTabs = ["Leaderboard", "Squads", "Builder Labs"];
   const sectionTabs = learnTabs.includes(tab)
     ? learnTabs
     : communityTabs.includes(tab)
@@ -199,8 +200,26 @@ function Shell() {
     api("curriculum")
       .then(setModules)
       .catch((e) => setNotice(e.message));
-    refresh().catch((e) => setNotice(e.message));
+    refresh().catch(() => {
+      // Public lessons remain usable while account storage is unavailable.
+    });
   }, [refresh]);
+  useEffect(() => {
+    if (!modules.length) return;
+    const id = new URLSearchParams(window.location.search).get("exercise");
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (!id && requestedTab === "Builder Labs") {
+      setTab("Builder Labs");
+      setCommunityTab("Builder Labs");
+    }
+    if (!id && !requestedTab) return;
+    const found = modules.flatMap((module) => [...module.exercises, module.checkpoint]).find((item) => item.id === id);
+    if (found) {
+      setExercise(found);
+      setTab("Practice");
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [modules]);
   useEffect(() => {
     if (!signer) return;
     let active = true;
@@ -581,6 +600,7 @@ function Shell() {
                         : "No setup needed to explore"}{" "}
                       <span>·</span> Foundations → real applications
                     </span>
+                    {!profile && <a className="text-button" href="/course">See the complete CKB builder path <ArrowUpRight size={15} /></a>}
                   </div>
                   <CellIllustration />
                 </section>
@@ -731,6 +751,8 @@ function Shell() {
           <Leaderboard />
         ) : tab === "Squads" ? (
           <Squads profile={profile} notify={setNotice} login={login} exercises={modules.flatMap((m)=>[...m.exercises,m.checkpoint])} />
+        ) : tab === "Builder Labs" ? (
+          <BuilderLab authenticated={!!profile} exercises={all} start={start} squads={() => navigate("Squads")} notify={setNotice} />
         ) : tab === "Settings" ? (
           <section className="page">
             <p className="eyebrow">ACCOUNT & PREFERENCES</p>

@@ -22,6 +22,30 @@ CREATE TABLE IF NOT EXISTS service_events (id uuid PRIMARY KEY,user_id uuid REFE
 CREATE TABLE IF NOT EXISTS worker_health (id text PRIMARY KEY,heartbeat timestamptz NOT NULL,runtime text NOT NULL);
 CREATE TABLE IF NOT EXISTS counter_projects (user_id uuid PRIMARY KEY REFERENCES users(id),tx_hash text NOT NULL,value text NOT NULL,block_number text,updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS chain_receipts (id uuid PRIMARY KEY,user_id uuid REFERENCES users(id),network text NOT NULL,tx_hash text NOT NULL,block_number text,value text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(network,tx_hash));
+CREATE TABLE IF NOT EXISTS project_portfolios (
+ id uuid PRIMARY KEY,
+ user_id uuid NOT NULL UNIQUE REFERENCES users(id),
+ title text NOT NULL CHECK(char_length(title) BETWEEN 4 AND 100),
+ explanation text NOT NULL CHECK(char_length(explanation) BETWEEN 80 AND 2000),
+ files jsonb NOT NULL,
+ exercise_version integer NOT NULL,
+ receipt_hash text NOT NULL,
+ receipt_block text,
+ alias text,
+ published_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS builder_challenge_entries (
+ id uuid PRIMARY KEY,
+ user_id uuid NOT NULL REFERENCES users(id),
+ challenge_id text NOT NULL,
+ week_start date NOT NULL,
+ artifact_url text,
+ reflection text NOT NULL CHECK(char_length(reflection) BETWEEN 80 AND 2000),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(user_id,week_start)
+);
 CREATE TABLE IF NOT EXISTS knowledge_cards (
  id uuid PRIMARY KEY,
  user_id uuid NOT NULL REFERENCES users(id),
