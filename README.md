@@ -108,3 +108,36 @@ Deploy the web app, preview service, PostgreSQL, Linux workers, and optional loc
 Private code and tutor chats never appear in squad responses. Public rankings expose aliases and points only and require opt-in; wallet control does not prove one-person uniqueness. Reports are stored for an operator to triage (`reports` table); no automated moderation verdict or external message is sent. Establish moderation coverage and retention policy before inviting learners. Keep reports unresolved until human review; the report metric intentionally counts all stored reports.
 
 Learning concepts and tests are in `src/lib/curriculum.ts`. Each exercise includes its content version and official documentation sources. Source study material remains in the parent workspace, especially weeks one and two. The practice-focused teaching direction follows the approved research on own-word explanations, progressive hints, deliberate practice, and small study groups. This implementation makes no claim to be the first CKB learning platform.
+
+## Learning insights and shared explanations
+
+After a verified failed attempt, the workspace shows a sourced question about the concept. A wrong answer that clearly signals a known misconception can produce a more specific hypothesis; other failures stay labeled uncertain. The tutor receives this trusted attempt context and asks for a prediction or counterexample. Capacity lessons also show the arithmetic for the learner's sample input; the trace is educational and never reveals hidden grading cases. The ordinary practice flow still works without model credentials.
+
+Signed-in learners can write a teach-back explanation below an exercise, ask the tutor to challenge it, and save a private draft. **Submit for review** is an explicit separate action and requires a verified independent pass on that exercise. Drafts and pending cards are visible only to their author. The learner can withdraw a pending or published card at any time. Publication shows the learner's alias only when they opted in. Published cards show the authored CKB source and disappear from the library if the exercise version changes until reviewed again. Cards and AI feedback never award XP.
+
+An operator reviews pending cards locally:
+
+```sh
+npm run knowledge:pending
+npm run knowledge:review -- <card-uuid> approve
+npm run knowledge:review -- <card-uuid> reject "Explain the correction needed"
+```
+
+The operator must check the explanation against the linked source and example before approving. The review command is never exposed as a browser endpoint. AI can coach and help learners refine their words; it cannot publish knowledge automatically. Squad members can now run a structured, exercise-linked claim → peer challenge → author synthesis discussion. Posts are visible only to current members, stay separate from private code and tutor chat, and earn no XP. The weekly discussion has a per-member rate limit and a squad size cap. Existing squad reporting and owner removal controls apply.
+
+## Promoting reviewed explanations into lessons
+
+After a card is published, an operator can check it against the linked source and make it a supplemental note on that exercise. Only one promoted note is shown per exercise. The authored lesson, answer key, and grader stay in source control. The note disappears automatically if the author withdraws the card or the exercise version changes. The operator can remove the promotion without changing the published library card.
+
+```sh
+npm run knowledge:promote -- <published-card-uuid> promote "Checked against the linked CKB source and example"
+npm run knowledge:promote -- <published-card-uuid> remove
+```
+
+Promotion is an operator-only command, not a learner API or AI decision. The database must first be migrated with `npm run db:migrate`. A real AI provider is still optional and has not been configured or evaluated in this local environment; authored teaching and the structured peer flow remain functional without one.
+
+## Progressive discovery in the interface
+
+Learning Path and Practice open on the recommended challenge and current module. The module map, remaining exercises, and checkpoints remain available through explicit controls. Profile highlights skills needing attention, with full skill evidence, badges, and account settings expandable. The knowledge library, leaderboard, and squad spaces reveal longer lists only on request. Search and direct exercise navigation still provide access to every authored activity.
+
+The Knowledge page includes a clearly labeled, source-linked illustrative sample when no real cards have been reviewed yet. It shows an initial explanation, a tutor question, a peer challenge, and a revised synthesis without creating a fake learner or a fake review record.

@@ -19,7 +19,10 @@
     "devnet": "node --env-file-if-exists=.env --import tsx scripts/devnet.ts",
     "devnet:deploy": "node --env-file-if-exists=.env --import tsx scripts/deploy-devnet.ts",
     "validate:runner": "node --env-file-if-exists=.env --import tsx scripts/validate-runner.ts",
-    "ops:report": "node --env-file-if-exists=.env --import tsx scripts/operations.ts"
+    "ops:report": "node --env-file-if-exists=.env --import tsx scripts/operations.ts",
+    "knowledge:review": "node --env-file-if-exists=.env --import tsx scripts/review-knowledge.ts",
+    "knowledge:pending": "node --env-file-if-exists=.env --import tsx scripts/list-knowledge.ts",
+    "knowledge:promote": "node --env-file-if-exists=.env --import tsx scripts/promote-knowledge.ts"
   },
   "dependencies": {
     "@ckb-ccc/connector-react": "2.2.1",
