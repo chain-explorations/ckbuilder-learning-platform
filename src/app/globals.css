@@ -3296,3 +3296,13 @@ input[type="checkbox"] {
 .builder-next-grid a { display:grid; gap:10px; padding:22px; color:#2a4229; text-decoration:none; }
 .builder-next-grid span { color:#667762; font-size:13px; line-height:1.5; }
 @media(max-width:800px) { .builder-next-grid { grid-template-columns:1fr; } }
+.ckb-ai-settings { max-width:720px; margin-top:22px; padding:26px; }
+.ckb-ai-settings h2 { margin:5px 0 10px; }
+.ckb-ai-settings > p { line-height:1.55; }
+.ckb-ai-settings form { margin-top:20px; }
+.ckb-ai-settings label { display:block; font-weight:650; margin-bottom:8px; }
+.ckb-ai-settings input { width:100%; padding:12px 14px; border:1px solid #cbd8cc; border-radius:10px; background:#fff; color:#16231c; font:inherit; }
+.ckb-ai-token-status { display:flex; align-items:center; gap:8px; color:#52634e; font-size:13px; }
+.ckb-ai-token-status .green-dot { width:8px; height:8px; }
+.ckb-ai-token-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.ckb-ai-settings .help { margin-top:20px; max-width:600px; }

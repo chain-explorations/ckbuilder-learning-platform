@@ -87,6 +87,8 @@ After a committed devnet increment, the UI offers an optional testnet completion
 
 ## Tutor configuration
 
+Settings accepts a learner's CKB AI token and saves it in that browser's `localStorage`, scoped to the signed-in CKBuilder account ID. The input is masked, and the learner can replace or remove the token. This is a local preference only: the current tutor does not read or transmit it, and no token is stored in PostgreSQL. Browser storage is accessible to scripts on the same origin, so learners should avoid saving tokens on shared devices.
+
 Set `TUTOR_API_URL` to an approved OpenAI-compatible chat-completions endpoint, `TUTOR_API_KEY`, and `TUTOR_MODEL`. This sends the current learner background, reviewed lesson, recent diagnostics, current files, and conversation context to that provider. Choose and disclose the provider before a pilot; keep the key server-side. Requests are capped at 30 per learner per hour, with a 30-second timeout and an output-token limit. The prompt requests guided hints and citations; model adherence is not a scoring authority. Missing credentials and failed requests return authored help.
 
 Live model quality, token cost, and provider behavior remain unverified until a provider is configured.

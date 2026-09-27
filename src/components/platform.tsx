@@ -33,6 +33,7 @@ import VideoLibrary, { featured as featuredVideo } from "./video-library";
 import KnowledgeLibrary from "./knowledge-library";
 import SquadDiscussion from "./squad-discussion";
 import BuilderLab from "./builder-lab";
+import CkbAiTokenSettings from "./ckb-ai-token-settings";
 import ProgressivePath from "./progressive-path";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
@@ -783,6 +784,7 @@ function Shell() {
                   </section>
                   <SkillEvidence profile={profile} next={next} start={start} />
                 </div>
+                <CkbAiTokenSettings key={profile.id} userId={profile.id} notify={setNotice} />
               </>
             ) : (
               <ConnectEmpty login={login} />
