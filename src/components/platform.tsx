@@ -79,14 +79,10 @@ export async function api(path: string, body?: unknown) {
 }
 const navigation = [
   ["Today", LayoutDashboard],
-  ["Learning Path", Compass],
+  ["Learn", BookOpen],
   ["Practice", Target],
-  ["Knowledge", BookOpen],
-  ["Videos", Video],
   ["Playground", Code2],
-  ["Squads", Users],
-  ["Leaderboard", Trophy],
-  ["Profile", Settings2],
+  ["Community", Users],
 ] as const;
 class WalletController extends ccc.SignersController {
   async refresh(...args: Parameters<ccc.SignersController["refresh"]>) {
@@ -129,6 +125,8 @@ function Shell() {
   const [modules, setModules] = useState<Module[]>([]),
     [profile, setProfile] = useState<Profile | null>(null),
     [tab, setTab] = useState("Today"),
+    [learnTab, setLearnTab] = useState("Learning Path"),
+    [communityTab, setCommunityTab] = useState("Leaderboard"),
     [videoTopic, setVideoTopic] = useState("All topics"),
     [exercise, setExercise] = useState<PublicExercise | null>(null),
     [notice, setNotice] = useState(""),
@@ -152,6 +150,19 @@ function Shell() {
     return true;
   }
   const account = useRef("");
+  const learnTabs = ["Learning Path", "Knowledge", "Videos"];
+  const communityTabs = ["Leaderboard", "Squads"];
+  const sectionTabs = learnTabs.includes(tab)
+    ? learnTabs
+    : communityTabs.includes(tab)
+      ? communityTabs
+      : [];
+  const sectionLabel = learnTabs.includes(tab) ? "Learn" : "Community";
+  const activeNavigation = learnTabs.includes(tab)
+    ? "Learn"
+    : communityTabs.includes(tab)
+      ? "Community"
+      : tab;
   const preview = tab === "Playground";
   const refresh = useCallback(async () => {
     const s = await api("session");
@@ -245,7 +256,15 @@ function Shell() {
   }
   function navigate(value: string) {
     if (!canLeave()) return;
-    setTab(value);
+    const destination =
+      value === "Learn"
+        ? learnTab
+        : value === "Community"
+          ? communityTab
+          : value;
+    if (learnTabs.includes(value)) setLearnTab(value);
+    if (communityTabs.includes(value)) setCommunityTab(value);
+    setTab(destination);
     setExercise(null);
     setMenu(false);
     setSearch("");
@@ -261,6 +280,7 @@ function Shell() {
   function browseVideos(topic = "All topics") {
     if (!canLeave()) return;
     setVideoTopic(topic);
+    setLearnTab("Videos");
     setTab("Videos");
     setExercise(null);
     setMenu(false);
@@ -348,7 +368,7 @@ function Shell() {
           {navigation.map(([name, Icon]) => (
             <button
               key={name}
-              className={tab === name ? "nav-item active" : "nav-item"}
+              className={activeNavigation === name ? "nav-item active" : "nav-item"}
               onClick={() => navigate(name)}
             >
               <Icon size={19} />
@@ -372,6 +392,15 @@ function Shell() {
             <span /> CKB Testnet{" "}
             <span className="muted">Learning environment</span>
           </div>
+          <div className="sidebar-settings">
+            <button
+              className={tab === "Settings" ? "nav-item active" : "nav-item"}
+              onClick={() => navigate("Settings")}
+            >
+              <Settings2 size={19} />
+              Settings
+            </button>
+          </div>
         </div>
       </aside>
       <main className="main-shell">
@@ -392,7 +421,7 @@ function Shell() {
           <div className="header-actions">
             <button
               className="wallet-button"
-              onClick={profile ? () => navigate("Profile") : login}
+              onClick={profile ? () => navigate("Settings") : login}
               disabled={busy}
             >
               <Wallet size={16} />
@@ -415,6 +444,22 @@ function Shell() {
             >
               <X size={15} />
             </button>
+          </div>
+        )}
+        {sectionTabs.length > 0 && (
+          <div className="section-tabs" role="tablist" aria-label={`${sectionLabel} sections`}>
+            {sectionTabs.map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="tab"
+                aria-selected={tab === item}
+                className={tab === item ? "section-tab active" : "section-tab"}
+                onClick={() => navigate(item)}
+              >
+                {item}
+              </button>
+            ))}
           </div>
         )}
         {exercise ? (
@@ -686,10 +731,10 @@ function Shell() {
           <Leaderboard />
         ) : tab === "Squads" ? (
           <Squads profile={profile} notify={setNotice} login={login} exercises={modules.flatMap((m)=>[...m.exercises,m.checkpoint])} />
-        ) : (
+        ) : tab === "Settings" ? (
           <section className="page">
-            <p className="eyebrow">YOUR BUILDER IDENTITY</p>
-            <h1>Your progress, your way.</h1>
+            <p className="eyebrow">ACCOUNT & PREFERENCES</p>
+            <h1>Your profile and settings.</h1>
             {profile ? (
               <>
                 <div className="profile-grid">
@@ -721,7 +766,7 @@ function Shell() {
               <ConnectEmpty login={login} />
             )}
           </section>
-        )}
+        ) : null}
       </main>
       {searchOpen && (
         <div

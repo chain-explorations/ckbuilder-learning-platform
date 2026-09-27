@@ -215,6 +215,42 @@ input[type="checkbox"] {
   margin-top: auto;
   padding-top: 40px;
 }
+.section-tabs {
+  display: flex;
+  gap: 7px;
+  padding: 20px clamp(22px, 4vw, 48px) 0;
+  overflow-x: auto;
+}
+.section-tab {
+  flex: 0 0 auto;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: #6f7a6d;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.section-tab:hover {
+  background: #f0f4ec;
+  color: #30442d;
+}
+.section-tab.active {
+  border-color: #dfe6d9;
+  border-bottom-color: #fbfcf9;
+  background: #fbfcf9;
+  color: #29452c;
+  font-weight: 700;
+}
+.sidebar-settings {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #303a32;
+}
+.sidebar-settings .nav-item {
+  margin: 0;
+}
 .daily-note {
   border: 1px solid #333c34;
   padding: 18px 15px;
