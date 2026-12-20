@@ -1,0 +1,37 @@
+name: content-ci
+# Verifies the curriculum against a pinned CKB node. Fails when any exercise
+# lacks evidence or when the node disagrees with an authored claim.
+on:
+  push:
+    paths: ["src/lib/curriculum.ts", "src/lib/evidence.ts", "scripts/**", "docs/evidence/**", "package.json", ".github/workflows/content-ci.yml"]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  content:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CKB_VERSION: 0.208.0
+      CKB_SHA256: f210e584cf762c73250ae9af3fd725ff4f0856b8a506cf09a44ee5e5542b526c
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Download the pinned CKB release and check its digest
+        run: |
+          curl -sSL -o ckb.tar.gz "https://github.com/nervosnetwork/ckb/releases/download/v${CKB_VERSION}/ckb_v${CKB_VERSION}_x86_64-unknown-linux-gnu.tar.gz"
+          echo "${CKB_SHA256}  ckb.tar.gz" | sha256sum -c -
+          mkdir -p artifacts/devnet && tar -xzf ckb.tar.gz -C artifacts/devnet
+      - name: Start the devnet
+        run: |
+          CKB_BINARY="$PWD/artifacts/devnet/ckb_v${CKB_VERSION}_x86_64-unknown-linux-gnu/ckb" nohup npm run devnet > devnet.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -H 'content-type: application/json' -d '{"id":1,"jsonrpc":"2.0","method":"get_tip_block_number","params":[]}' http://127.0.0.1:8114 >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat devnet.log; exit 1
+      - run: npm run ci:content
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: chain-evidence, path: artifacts/verification/chain-evidence.json }

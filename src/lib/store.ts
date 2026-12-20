@@ -169,13 +169,34 @@ export class Store {
             attempts.map((a) => a.exercise_id),
           )
         : null;
-    const activity = diagnostic || nextActivity(evidence, completed);
+    const activity =
+      diagnostic ||
+      nextActivity(evidence, completed, Date.now(), {
+        background: u.background,
+        goal: u.goal,
+        minutes: u.minutes,
+      });
     const skills = [...new Set(exercises.flatMap((e) => e.concepts))].map(
       (concept) => ({
         concept,
         state: masteryState(evidence.filter((e) => e.concept === concept)),
       }),
     );
+    const receipts = (
+      await this.pool.query(
+        "SELECT network,tx_hash,block_number,value,created_at FROM chain_receipts WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20",
+        [id],
+      )
+    ).rows;
+    const verifiedWork = attempts
+      .filter((a) => a.passed && !a.assisted && !a.feedback?.hintLevel && a.feedback?.mode !== "reflection")
+      .filter((a, index, all) => all.findIndex((other) => other.exercise_id === a.exercise_id) === index)
+      .map((a) => ({
+        exerciseId: a.exercise_id,
+        title: getExercise(a.exercise_id)?.title || a.exercise_id,
+        mode: a.feedback?.mode || "objective",
+        at: a.created_at.toISOString(),
+      }));
     const days = new Set(
       attempts
         .filter((a) => a.passed)
@@ -196,6 +217,7 @@ export class Store {
       streak,
       completed,
       skills,
+      portfolio: { verifiedWork, receipts },
       recent: attempts.slice(-8).reverse(),
       next: {
         exercise: publicExercise(activity.exercise),

@@ -32,6 +32,7 @@ import type { PublicExercise } from "@/lib/types";
 import VideoLibrary, { featured as featuredVideo } from "./video-library";
 import KnowledgeLibrary from "./knowledge-library";
 import SquadDiscussion from "./squad-discussion";
+import CkbAiTokenSettings from "./ckb-ai-token-settings";
 import ProgressivePath from "./progressive-path";
 const Workspace = dynamic(() => import("./workspace"), {
   ssr: false,
@@ -66,6 +67,10 @@ type Profile = {
     assisted: boolean;
     created_at: string;
   }[];
+  portfolio: {
+    verifiedWork: { exerciseId: string; title: string; mode: string; at: string }[];
+    receipts: { network: string; tx_hash: string; block_number: string; value: string | null }[];
+  };
 };
 export async function api(path: string, body?: unknown) {
   const r = await fetch("/api/" + path, {
@@ -82,30 +87,14 @@ const navigation = [
   ["Learn", BookOpen],
   ["Practice", Target],
   ["Playground", Code2],
+  ["Build", Layers],
   ["Community", Users],
 ] as const;
-class WalletController extends ccc.SignersController {
-  async refresh(...args: Parameters<ccc.SignersController["refresh"]>) {
-    if (!args[0]) return;
-    return super.refresh(...args);
-  }
-  protected async addSigner(
-    name: string,
-    icon: string,
-    info: ccc.SignerInfo,
-    context: Parameters<ccc.SignersController["addSigners"]>[3],
-  ) {
-    if (!/joy|utxo/i.test(name) || info.signer.type !== ccc.SignerType.CKB)
-      return;
-    return super.addSigner(name, icon, info, context);
-  }
-}
 export default function Platform() {
   // CCC is a wallet custom element: mount only after hydration has supplied its client.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const [client] = useState(() => new ccc.ClientPublicTestnet());
-  const [controller] = useState(() => new WalletController());
   if (!mounted)
     return <main className="empty">Opening your learning space…</main>;
   return (
@@ -113,7 +102,6 @@ export default function Platform() {
       name="CKBuilder"
       hideKhie
       defaultClient={client}
-      signersController={controller}
     >
       <Shell />
     </ccc.Provider>
@@ -125,6 +113,7 @@ function Shell() {
   const [modules, setModules] = useState<Module[]>([]),
     [profile, setProfile] = useState<Profile | null>(null),
     [tab, setTab] = useState("Today"),
+    [settingsTab, setSettingsTab] = useState<"AI access" | "Account" | "Sharing" | "Learning">("AI access"),
     [learnTab, setLearnTab] = useState("Learning Path"),
     [communityTab, setCommunityTab] = useState("Leaderboard"),
     [videoTopic, setVideoTopic] = useState("All topics"),
@@ -140,6 +129,7 @@ function Shell() {
     [workspaceDirty, setWorkspaceDirty] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   function canLeave() {
+    if (!profile) return true;
     if (
       workspaceDirty &&
       !window.confirm(
@@ -403,8 +393,8 @@ function Shell() {
           </div>
         </div>
       </aside>
-      <main className="main-shell">
-        <header className="topbar">
+      <main className={"main-shell" + (preview && !exercise ? " playground-shell" : "")}>
+        <header className={"topbar" + (preview && !exercise ? " playground-topbar" : "")}>
           <button
             className="icon-button mobile-menu"
             aria-label="Open navigation"
@@ -414,10 +404,33 @@ function Shell() {
           >
             <Menu size={20} />
           </button>
-          <div className="breadcrumb">
-            Workspace <ChevronRight size={14} />
-            <b>{exercise ? exercise.title : tab}</b>
-          </div>
+          {preview && !exercise ? (
+            <>
+              <h1 className="playground-topbar-title">Playground</h1>
+              <label className="playground-starter">
+                <span>Starter project</span>
+                <select
+                  value={template}
+                  onChange={(event) => {
+                    if (canLeave()) setTemplate(event.target.value);
+                  }}
+                >
+                  {all
+                    .filter((item) => ["m1-2", "m4-6", "m5-2", "m5-10", "m6-10"].includes(item.id))
+                    .map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.title} · {item.language}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </>
+          ) : (
+            <div className="breadcrumb">
+              Workspace <ChevronRight size={14} />
+              <b>{exercise ? exercise.title : tab}</b>
+            </div>
+          )}
           <div className="header-actions">
             <button
               className="wallet-button"
@@ -462,6 +475,10 @@ function Shell() {
             ))}
           </div>
         )}
+        {(tab === "Leaderboard" || tab === "Squads") && <div className="community-bridge">
+          <div><b>Ready to build with the wider CKB community?</b><p>Use CKBuilder for practice evidence and study squads, then explore CKBuilders for its builder programme and mentor support.</p></div>
+          <a href="https://ckbuilders.dev/" target="_blank" rel="noreferrer">Explore CKBuilders <ArrowUpRight size={15}/></a>
+        </div>}
         {exercise ? (
           <Workspace
             key={(profile?.id || "guest") + exercise.id}
@@ -482,31 +499,6 @@ function Shell() {
             }}
           />
         ) : preview && modules.length ? (
-          <>
-            <div className="template-picker">
-              <label>
-                Starter project
-                <select
-                  value={template}
-                  onChange={(e) => {
-                    if (canLeave()) setTemplate(e.target.value);
-                  }}
-                >
-                  {all
-                    .filter((e) =>
-                      ["m1-2", "m4-6", "m5-2", "m5-10", "m6-10"].includes(e.id),
-                    )
-                    .map((e) => (
-                      <option value={e.id} key={e.id}>
-                        {e.title} · {e.language}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <span className="help">
-                Each starter has its own saved files.
-              </span>
-            </div>
             <Workspace
               key={(profile?.id || "guest") + template}
               exercise={all.find((e) => e.id === template)!}
@@ -518,7 +510,6 @@ function Shell() {
               onBrowseVideos={browseVideos}
               onNext={() => {}}
             />
-          </>
         ) : tab === "Videos" ? (
           <VideoLibrary
             topic={videoTopic}
@@ -725,6 +716,8 @@ function Shell() {
           </section>
         ) : tab === "Learning Path" || tab === "Practice" ? (
           <ProgressivePath key={tab} modules={modules} completed={completed} next={next} practice={tab === "Practice"} start={start} />
+        ) : tab === "Build" ? (
+          <CounterJourney exercises={all} profile={profile} start={start} login={login} />
         ) : tab === "Knowledge" ? (
           <KnowledgeLibrary />
         ) : tab === "Leaderboard" ? (
@@ -732,39 +725,66 @@ function Shell() {
         ) : tab === "Squads" ? (
           <Squads profile={profile} notify={setNotice} login={login} exercises={modules.flatMap((m)=>[...m.exercises,m.checkpoint])} />
         ) : tab === "Settings" ? (
-          <section className="page">
-            <p className="eyebrow">ACCOUNT & PREFERENCES</p>
-            <h1>Your profile and settings.</h1>
-            {profile ? (
-              <>
-                <div className="profile-grid">
-                  <section className="card">
+          <section className="page settings-page">
+            <p className="eyebrow">YOUR SPACE</p>
+            <h1>Settings</h1>
+            <p className="settings-intro">Manage your AI access, account, and what others can see.</p>
+            <div className="settings-tabs" role="tablist" aria-label="Settings sections">
+              {(["AI access", "Account", "Sharing", "Learning"] as const).map((item) => (
+                <button
+                  key={item}
+                  id={`settings-tab-${item.toLowerCase().replace(" ", "-")}`}
+                  role="tab"
+                  aria-selected={settingsTab === item}
+                  aria-controls="settings-panel"
+                  tabIndex={settingsTab === item ? 0 : -1}
+                  className={settingsTab === item ? "settings-tab active" : "settings-tab"}
+                  onClick={() => setSettingsTab(item)}
+                  onKeyDown={(event) => {
+                    const tabs = ["AI access", "Account", "Sharing", "Learning"] as const;
+                    const index = tabs.indexOf(item);
+                    const nextIndex = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : null;
+                    if (nextIndex !== null) {
+                      event.preventDefault();
+                      setSettingsTab(tabs[nextIndex]);
+                      document.getElementById(`settings-tab-${tabs[nextIndex].toLowerCase().replace(" ", "-")}`)?.focus();
+                    }
+                  }}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+            <div id="settings-panel" className="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${settingsTab.toLowerCase().replace(" ", "-")}`}>
+              {settingsTab === "AI access" ? (
+                <CkbAiTokenSettings notify={setNotice} />
+              ) : settingsTab === "Account" ? profile ? (
+                <div className="settings-account-grid">
+                  <section className="card settings-identity">
                     <span className="profile-avatar">{profile.alias[0]}</span>
                     <h2>{profile.alias}</h2>
-                    <p>
-                      Level {profile.level} · {profile.xp} XP
-                    </p>
-                    <details className="progress-details">
-                      <summary>Edit profile and sharing</summary>
-                      <ProfileForm
-                        profile={profile}
-                        save={async (p) => {
-                          await api("profile", p);
-                          await refresh();
-                          setNotice("Profile updated.");
-                        }}
-                      />
-                    </details>
-                    <button className="text-button" onClick={logout}>
-                      <LogOut size={15} /> Sign out
-                    </button>
+                    <p>Level {profile.level} · {profile.xp} XP</p>
+                    <button className="text-button" onClick={logout}><LogOut size={15} /> Sign out</button>
                   </section>
-                  <SkillEvidence profile={profile} next={next} start={start} />
+                  <section className="card settings-form-card">
+                    <p className="eyebrow">ACCOUNT</p>
+                    <h2>Display name</h2>
+                    <p>This name appears on your learning profile.</p>
+                    <ProfileForm profile={profile} save={async (p) => { await api("profile", p); await refresh(); setNotice("Profile updated."); }} />
+                  </section>
+                  <Portfolio profile={profile} />
                 </div>
-              </>
-            ) : (
-              <ConnectEmpty login={login} />
-            )}
+              ) : <ConnectEmpty login={login} /> : settingsTab === "Sharing" ? profile ? (
+                <section className="card settings-form-card">
+                  <p className="eyebrow">PRIVACY & SHARING</p>
+                  <h2>Leaderboard visibility</h2>
+                  <p>Choose whether your alias appears in public rankings.</p>
+                  <SharingForm profile={profile} save={async (p) => { await api("profile", p); await refresh(); setNotice("Sharing preference updated."); }} />
+                </section>
+              ) : <ConnectEmpty login={login} /> : profile ? (
+                <SkillEvidence profile={profile} next={next} start={start} />
+              ) : <ConnectEmpty login={login} />}
+            </div>
           </section>
         ) : null}
       </main>
@@ -958,6 +978,44 @@ function ModuleRow({
     </button>
   );
 }
+const counterMilestones = [
+  ["m1-2", "Price the counter cell", "Measure occupied capacity before a transaction can fund its output."],
+  ["m2-11", "Balance the transaction", "Account for inputs, outputs, change and fees."],
+  ["m4-11", "Construct with CCC", "Build an SDK transaction object without putting keys in source."],
+  ["m5-10", "Validate in CKB-VM", "Compile and test the Rust type script against valid and invalid transitions."],
+  ["m6-11", "Finish the counter", "Grade the application rule, then commit the counter on devnet. Testnet is optional."],
+] as const;
+function CounterJourney({exercises,profile,start,login}:{exercises:PublicExercise[];profile:Profile|null;start:(exercise:PublicExercise)=>void;login:()=>void}) {
+  return <section className="page counter-journey">
+    <p className="eyebrow">BUILD ONE COMPLETE THING</p>
+    <h1>Ship a CKB counter</h1>
+    <p className="subtitle">Start with a cell and finish with independently checked code and a committed local chain artifact. Each step creates evidence for your portfolio.</p>
+    <div className="journey-steps">{counterMilestones.map(([id,title,description],index)=>{
+      const exercise=exercises.find((item)=>item.id===id);
+      if (!exercise) return null;
+      const done=Boolean(profile?.completed.includes(id));
+      const independent=Boolean(profile?.portfolio?.verifiedWork.some((item)=>item.exerciseId===id));
+      const committed=id==="m6-11" && Boolean(profile?.portfolio?.receipts.some((item)=>item.network==="devnet" && item.value && BigInt(item.value)>0n));
+      return <section className="card journey-step" key={id}>
+        <span className="pill">{committed ? "Devnet artifact committed" : independent ? id==="m6-11" ? "Code independently verified" : "Independently verified" : done ? "Completed · revisit independently" : `Step ${index+1} of ${counterMilestones.length}`}</span>
+        <h2>{title}</h2><p>{description}</p>
+        <button className="button outlined" onClick={()=>start(exercise)}>{done?"Revisit":"Open challenge"}<ArrowRight size={15}/></button>
+      </section>;
+    })}</div>
+    {!profile && <p className="help">You can explore and save code in this browser first. <button className="text-button" onClick={login}>Sign in for verification and a persistent portfolio</button></p>}
+    {profile && <Portfolio profile={profile} />}
+  </section>;
+}
+function Portfolio({profile}:{profile:Profile}) {
+  const verified=profile.portfolio?.verifiedWork || [];
+  const receipts=profile.portfolio?.receipts || [];
+  return <section className="card portfolio" aria-labelledby="portfolio-title">
+    <p className="eyebrow">CAPABILITY EVIDENCE</p><h2 id="portfolio-title">Your build portfolio</h2>
+    <p>Verified work and committed receipts. XP and badges are separate from this record.</p>
+    {verified.length ? <ul>{verified.slice().reverse().slice(0,12).map((item)=><li key={item.exerciseId}><b>{item.title}</b><span>{item.mode === "CKB-VM validation" ? "CKB-VM verification" : item.mode === "Host Rust execution" ? "Native Rust verification" : item.mode === "TypeScript execution" ? "Isolated TypeScript verification" : "Objective check"}</span></li>)}</ul> : <p className="help">Submit an independent challenge to add your first verified capability.</p>}
+    {receipts.length > 0 && <><h3>Committed chain artifacts</h3><ul>{receipts.map((item)=><li key={item.tx_hash}><b>{item.network} · block {item.block_number}</b><code>{item.tx_hash}</code>{item.value && <span>Counter value {item.value}</span>}</li>)}</ul></>}
+  </section>;
+}
 function SkillEvidence({profile,next,start}:{profile:Profile;next?:PublicExercise;start:(exercise:PublicExercise)=>void}) {
   const priority=(state:string)=>state==="review due"?0:state==="practicing"?1:state==="new"?2:3;
   const ranked=[...profile.skills].sort((a,b)=>priority(a.state)-priority(b.state));
@@ -995,14 +1053,13 @@ function ProfileForm({
   save: (p: unknown) => Promise<void>;
 }) {
   const [alias, setAlias] = useState(profile.alias),
-    [publicBoard, setPublicBoard] = useState(profile.leaderboard),
     [error, setError] = useState("");
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         try {
-          await save({ alias, leaderboard: publicBoard });
+          await save({ alias });
         } catch (e) {
           setError((e as Error).message);
         }
@@ -1017,21 +1074,26 @@ function ProfileForm({
           maxLength={40}
         />
       </label>
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={publicBoard}
-          onChange={(e) => setPublicBoard(e.target.checked)}
-        />{" "}
-        Show my alias on public leaderboards
-      </label>
-      <p className="help">
-        Your wallet address is never shown on the leaderboard.
-      </p>
-      <button className="button dark">Save preferences</button>
+      <button className="button dark">Save display name</button>
       {error && <p role="alert">{error}</p>}
     </form>
   );
+}
+function SharingForm({ profile, save }: { profile: Profile; save: (p: unknown) => Promise<void> }) {
+  const [publicBoard, setPublicBoard] = useState(profile.leaderboard);
+  const [error, setError] = useState("");
+  return <form onSubmit={async (event) => {
+    event.preventDefault();
+    try { await save({ leaderboard: publicBoard }); } catch (cause) { setError((cause as Error).message); }
+  }}>
+    <label className="check-label">
+      <input type="checkbox" checked={publicBoard} onChange={(event) => setPublicBoard(event.target.checked)} />
+      Show my alias on public leaderboards
+    </label>
+    <p className="help">Your wallet address is never shown on the leaderboard.</p>
+    <button className="button dark">Save sharing preference</button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
 }
 function Onboarding({
   profile,

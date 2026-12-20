@@ -47,3 +47,38 @@ The local evidence JSON is in ignored `artifacts/verification/devnet.json`. Thes
 Web: `http://localhost:3026`; preview: `http://localhost:3027`; PostgreSQL: loopback port 55439; devnet RPC: loopback port 8114. `CKBUILDER_DEVNET=1` is set in the ignored local `.env`; tutor credentials are empty. The app, preview, PostgreSQL and local chain were left running for inspection. Authoritative workers remain stopped.
 
 Use the exact startup, compiler-image, worker and deployment commands in `README.md` to reproduce this setup. No secret or local chain data is committed.
+
+## Local re-check — 8 October 2026
+
+Run against the working tree on this Mac (PostgreSQL in the existing `platform-db-1` container, app on 3026, preview on 3027).
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Passed |
+| `npm run validate:content` | 120 authored TypeScript cases passed |
+| `APP_TEST_URL=http://localhost:3026 TEST_DATABASE_URL=… npm test` | 38 passed, 0 failed, 0 skipped |
+| Curriculum count | 6 modules × 10 exercises + 6 checkpoints = 66 activities, 20 quizzes |
+
+Changes verified in the browser as a guest: quiz options are no longer answer-first (17 of 20 authored quizzes and all 20 transfer variants previously put the key in position A), a wrong guest answer returns practice feedback without XP, and the "Work in shannons" preview starts from `"61"` instead of the capacity object every exercise previously shared.
+
+Not re-verified today: `npm run build` (the dev server was using `.next`), `validate:runner`, and the authoritative worker. Colima currently registers only `runc`, not `runsc`, so `npm run worker` refuses to start until gVisor is registered in the VM again. `CKBUILDER_DEVNET=1` is not set in the local `.env`, and no devnet was running, so the capstone was not exercised.
+
+## 15 October 2026: evidence-backed curriculum and node-verified content
+
+Run in a Linux container (x86_64, Node 22.22, Postgres 16) with the official `ckb_v0.208.0_x86_64-unknown-linux-gnu` release (sha256 `f210e584cf762c73250ae9af3fd725ff4f0856b8a506cf09a44ee5e5542b526c`) started through `npm run devnet`.
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Passed |
+| `npm run validate:content` | 62 authored TypeScript cases passed |
+| `npm run verify:chain` | 19 of 19 chain fixtures matched the node's verdict; verbatim errors and transaction hashes in `docs/evidence/chain-evidence.json` |
+| `npm run check:evidence` | 53 exercises, all with knowledge components and error classes; 27 backed by node-verified fixtures; every fixture cited |
+| `TEST_DATABASE_URL=… npm test` | 36 passed, 0 failed, 2 skipped (HTTP flow needs a running app; runner needs Docker with runsc) |
+
+Not run here: `validate:runner` (Rust and CKB-VM cases need the Docker runner image), the production build, and browser checks. The Rust, CKB-VM and devnet counter exercises are unchanged by this pass.
+
+What changed. The curriculum went from 60 to 53 exercises. Twenty-two were removed because they taught no CKB knowledge component (generic array filtering, set deduplication, string comparison, status mapping, Rust trivia, platform wallet policy) or duplicated another exercise on the same component. Nine were added from what the node actually says: reading a fee rejection, the SDK rounding a cell up to its occupied size, decoding `since`, Unknown versus Dead resolution errors, secp256k1 error codes -31 and -3, ScriptNotFound under the wrong `hash_type`, verification order, outputs_validator as policy, and an adversarial counter type script. "Fee-rate rounding" now uses the in-block size (serialized size plus 4 bytes), which the node enforced at 464 shannons where the old formula predicted 460.
+
+Two findings from the node that the old content got wrong or hid: CCC's `Transaction.from` raises any authored output capacity to its occupied size, so an SDK-built transaction can never show a learner the 61 CKB rejection (the fixtures patch the wire form to prove the node rejects one shannon short); and the relative-block `since` value for 1000 blocks is `0x80000000000003e8`, not `0xc0...` (which is a relative timestamp).
+
+Structural changes: `Exercise` gained `kcs`, `classes` and `fixtures`; `src/lib/evidence.ts` holds them by title and throws for any exercise without an entry; quiz transfer scenarios and additional concepts are keyed by title so renumbering cannot rebind them; checkpoints keep index 11 and modules keep at most ten exercises because `validation.ts`, `learning.ts` and `platform.tsx` depend on that shape. `tests/domain.test.ts` now asserts evidence instead of ten exercises per module, and the delayed-recall test uses the current "cells" exercises.

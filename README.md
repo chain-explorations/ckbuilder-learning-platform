@@ -28,7 +28,9 @@ The wallet chooser and native CKB cryptographic login are checked locally. Real 
 
 ## What works without external services
 
-- Browse lessons, search concepts, edit multiple files, run TypeScript/CCC previews, and export ZIP projects.
+- Browse lessons, search concepts, edit multiple files, run TypeScript/CCC previews, and export ZIP projects. Guest code drafts and answer selections are saved in this browser; sign-in imports a draft when the account has no saved workspace, and an existing account workspace offers an explicit browser-draft import.
+- Guests get immediate right/wrong feedback on concept questions through a stateless practice check. It stores nothing, awards no XP, and is refused for signed-in sessions, which must use the recorded answer route. Option order is a stable per-question shuffle, so the answer's position carries no signal.
+- Each code exercise's preview starts from that task's own sample input shape (the first authored case's input). Expected outputs and the remaining cases stay server-side.
 - With PostgreSQL: wallet sessions, quizzes, diagnostics, autosaved work, reflections, XP ledger, mastery states, opt-in leaderboards, squad invitations, progress visibility, owner removal, and reports.
 - Authored hints and ordinary practice remain available without AI credentials. Tutor conversation history is persisted.
 - Hinted success is retained in learning evidence. Multiple hints trigger independent transfer practice; hinted attempts do not establish mastery.
@@ -39,6 +41,8 @@ TypeScript preview results never award XP. The UI reports an offline grader when
 ## Authoritative grading on Linux
 
 Run workers on a dedicated Linux host with Docker and **gVisor `runsc` registered as a runtime**. The worker refuses to start without it. Do not mount Docker's socket into the web app or preview service.
+
+For local macOS development, a Colima Linux VM with gVisor can run the worker. Set `DOCKER_HOST` to its Docker socket and `RUNNER_WORKDIR` to a directory that Colima mounts at the same path as the Mac, such as a workspace-local ignored directory. This local setup verifies the grading path; use a dedicated Linux host and separate credentials for a deployed pilot.
 
 ```sh
 docker build -t ckbuilder-runner:1 -f worker/Dockerfile worker
@@ -51,7 +55,14 @@ Each job has a disposable `runsc` container, no network, a read-only image and s
 
 Worker heartbeats gate job admission. PostgreSQL claims jobs with `SKIP LOCKED`; stale running jobs become recoverable errors. Attempts and XP commit in the same transaction. Duplicate request IDs and retries cannot duplicate awards. Run jobs do not award XP.
 
-Docker Desktop on this Mac does not expose `runsc`. The application therefore keeps authoritative submissions offline here. `validate:runner` runs only repository-authored reference code in ordinary Docker to check the compiler and VM. **That command does not prove gVisor isolation and is not a learner-code fallback.** A Linux worker deployment and sandbox acceptance run remain release gates.
+Docker Desktop on this Mac does not expose `runsc`, but the local Colima VM now does. A submitted reference exercise completed through the Colima `runsc` worker with both checks passing. To resume this local setup after a reboot, start Colima without changing the active Docker Desktop context, then run the worker from this directory with the ignored `.env` file:
+
+```sh
+colima start --activate=false
+npm run worker
+```
+
+The ignored `.env.local` points tutoring at the local Ollama OpenAI-compatible endpoint with `qwen2.5-coder:3b`; start Ollama if it is not already running. `validate:runner` runs repository-authored reference code in ordinary Docker and is separate from the verified `runsc` submission. A dedicated Linux worker and sandbox review remain release gates for a deployed pilot.
 
 ## Counter capstone on a local development chain
 
@@ -77,7 +88,7 @@ After a committed devnet increment, the UI offers an optional testnet completion
 
 ## Tutor configuration
 
-Set `TUTOR_API_URL` to an approved OpenAI-compatible chat-completions endpoint, `TUTOR_API_KEY`, and `TUTOR_MODEL`. This sends the current learner background, reviewed lesson, recent diagnostics, current files, and conversation context to that provider. Choose and disclose the provider before a pilot; keep the key server-side. Requests are capped at 30 per learner per hour, with a 30-second timeout and an output-token limit. The prompt requests guided hints and citations; model adherence is not a scoring authority. Missing credentials and failed requests return authored help.
+Set `TUTOR_API_URL` to an approved OpenAI-compatible chat-completions endpoint and `TUTOR_MODEL`. A server-wide `TUTOR_API_KEY` is optional when learners supply a personal token in Settings. Personal tokens stay in browser storage and are sent through the authenticated tutor route only when a question is asked; the server forwards the token to the configured endpoint without storing it in tutor messages. The request includes the current learner background, reviewed lesson, recent diagnostics, current files, latest run feedback, and conversation context. Choose and disclose the provider before a pilot. Requests are capped at 30 per learner per hour, with a 30-second timeout and an output-token limit. The prompt requests guided hints and citations; model adherence is not a scoring authority. Missing configuration and failed requests return authored help.
 
 Live model quality, token cost, and provider behavior remain unverified until a provider is configured.
 
@@ -141,3 +152,16 @@ Promotion is an operator-only command, not a learner API or AI decision. The dat
 Learning Path and Practice open on the recommended challenge and current module. The module map, remaining exercises, and checkpoints remain available through explicit controls. Profile highlights skills needing attention, with full skill evidence, badges, and account settings expandable. The knowledge library, leaderboard, and squad spaces reveal longer lists only on request. Search and direct exercise navigation still provide access to every authored activity.
 
 The Knowledge page includes a clearly labeled, source-linked illustrative sample when no real cards have been reviewed yet. It shows an initial explanation, a tutor question, a peer challenge, and a revised synthesis without creating a fake learner or a fake review record.
+
+## Content evidence and the node as grader
+
+Every exercise carries its evidence: the knowledge components it serves, the real-world error classes it targets, and the chain fixtures that verify its protocol claim against a pinned CKB node. See `docs/evidence/README.md`.
+
+```
+npm run devnet          # pinned CKB 0.208.0 on 127.0.0.1:8114
+npm run verify:chain    # submit every chain fixture; record the node's verdicts
+npm run check:evidence  # fail on any exercise without evidence or any unverified fixture
+npm run ci:content      # typecheck + authored cases + chain fixtures + evidence check
+```
+
+`.github/workflows/content-ci.yml` runs the same sequence on every change to the curriculum, the fixtures or the evidence.

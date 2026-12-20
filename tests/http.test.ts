@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { ccc } from "@ckb-ccc/core";
 import pg from "pg";
 import { promoteCard } from "../src/lib/knowledge-promotion";
+import { getExercise } from "../src/lib/curriculum";
 const base = process.env.APP_TEST_URL;
 test(
   "HTTP wallet session, replay defense, private persistence, XP, tutor fallback and worker outage",
@@ -68,7 +69,8 @@ test(
       });
       const answer = {
         exerciseId: "m1-1",
-        answer: curriculum[0].exercises[0].options[1],
+        // The public option order is shuffled; the key stays server-side.
+        answer: getExercise(curriculum[0].exercises[0].id)!.answer!,
         requestKey: randomUUID(),
       };
       assert.equal(
@@ -205,5 +207,33 @@ test(
       }
       await pool.end();
     }
+  },
+);
+test(
+  "guest quiz practice gives feedback without recording progress",
+  { skip: !base },
+  async () => {
+    const check = (body: unknown, cookie?: string) =>
+      fetch(base + "/api/practice-check", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: base!,
+          ...(cookie ? { cookie } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+    const key = getExercise("m1-1")!.answer!;
+    const right = await (await check({ exerciseId: "m1-1", answer: key })).json();
+    assert.equal(right.passed, true);
+    assert.equal(right.awarded, 0);
+    assert.equal(right.mode, "practice");
+    const wrong = await (await check({ exerciseId: "m1-1", answer: "nope" })).json();
+    assert.equal(wrong.passed, false);
+    assert.equal((await check({ exerciseId: "m1-2", answer: "x" })).status, 400);
+    assert.equal(
+      (await check({ exerciseId: "m1-1", answer: key }, "ckbuilder-session=x")).status,
+      409,
+    );
   },
 );

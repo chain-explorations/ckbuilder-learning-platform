@@ -21,4 +21,14 @@ test("mutations require the configured origin, not request host", () => {
   assert.doesNotThrow(() =>
     assertOrigin("https://learn.example", "https://learn.example"),
   );
+  assert.equal(
+    assertOrigin("http://localhost:3026", "https://tunnel.example", "localhost:3026"),
+    "http://localhost:3026",
+  );
+  assert.throws(() =>
+    assertOrigin("http://localhost:3026", "https://tunnel.example", "127.0.0.1:3026"),
+  );
+  assert.throws(() =>
+    assertOrigin("https://evil.example", "https://tunnel.example", "evil.example"),
+  );
 });

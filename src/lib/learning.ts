@@ -26,6 +26,11 @@ export function nextActivity(
   evidence: Evidence[],
   completed: string[],
   now = Date.now(),
+  preferences?: {
+    background?: string | null;
+    goal?: string | null;
+    minutes?: number | null;
+  },
 ) {
   const completedSet = new Set(completed);
   const eligible = curriculum
@@ -44,9 +49,10 @@ export function nextActivity(
       ) === "review due",
   );
   if (due) {
-    const e = exercises.find(
-      (e) => e.concepts.includes(due) && e.kind !== "explain",
-    )!;
+    const base = exercises.find(
+      (e) => e.concepts.includes(due) && e.kind !== "explain" && !completedSet.has(e.id),
+    ) || exercises.find((e) => e.concepts.includes(due) && e.kind !== "explain")!;
+    const e = completedSet.has(base.id) ? getExercise(base.id + "-retry")! : base;
     return {
       exercise: e,
       reason: `Review ${due}: retrieve this skill after a break.`,
@@ -63,7 +69,7 @@ export function nextActivity(
           e.concepts.includes(failed) &&
           e.kind === "code" &&
           !completedSet.has(e.id),
-      ) || exercises.find((e) => e.concepts.includes(failed))!;
+      ) || exercises.find((e) => e.concepts.includes(failed) && e.kind !== "explain")!;
     return {
       exercise: e,
       reason: `Repair ${failed}: recent attempts suggest a knowledge gap.`,
@@ -100,12 +106,38 @@ export function nextActivity(
         "Consolidate this concept with an independent variation after using hints.",
     };
   }
-  const next = eligible.find((e) => !completedSet.has(e.id)) || exercises[0];
+  const available = eligible.filter((e) => !completedSet.has(e.id));
+  const firstModule = available[0]?.moduleId;
+  const currentModule = available.filter((e) => e.moduleId === firstModule);
+  const goal = preferences?.goal || "";
+  const background = preferences?.background || "";
+  const prefersScripts = /script/i.test(goal);
+  const needsMentalModel = /^(Ethereum|Solana)$/.test(background);
+  const shortSession = (preferences?.minutes || 20) <= 10;
+  const preferred =
+    currentModule.length && evidence.length
+      ? currentModule.find((e) =>
+          prefersScripts
+            ? e.kind === "code"
+            : needsMentalModel
+              ? e.kind === "explain"
+              : shortSession
+                ? e.kind === "quiz"
+                : false,
+        )
+      : undefined;
+  const next = preferred || available[0] || exercises[0];
   return {
     exercise: next,
-    reason: eligible.every((e) => completedSet.has(e.id))
+    reason: !available.length
       ? "Keep skills fresh with another practice session."
-      : "Build on your prerequisites with the next exercise.",
+      : preferred
+        ? prefersScripts
+          ? "Your script-writing goal favors hands-on code in the current module."
+          : needsMentalModel
+            ? `Connect CKB's cell model to your ${background} background before continuing.`
+            : "A short session favors a focused concept check."
+        : "Build on your prerequisites with the next exercise.",
   };
 }
 

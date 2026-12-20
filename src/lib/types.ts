@@ -18,8 +18,17 @@ export type Exercise = {
   tests: { input: unknown; expected: unknown }[];
   version: number;
   variantOf?: string;
+  /** Knowledge-component ids from docs/evidence/knowledge-components.md. */
+  kcs: string[];
+  /** Misconception-catalogue error classes (docs/evidence/misconceptions.md) the exercise targets. */
+  classes: number[];
+  /** Chain fixtures in scripts/chain-fixtures.ts that verify this exercise's claim against the pinned node. */
+  fixtures: string[];
 };
-export type PublicExercise = Omit<Exercise, "answer" | "solution" | "tests">;
+export type PublicExercise = Omit<Exercise, "answer" | "solution" | "tests"> & {
+  // Input shape for browser previews; expected outputs stay server-side.
+  sampleInput?: string;
+};
 export type Evidence = {
   exerciseId: string;
   concept: string;

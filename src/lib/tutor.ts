@@ -9,6 +9,7 @@ export async function tutor(
   id: string,
   message: string,
   files: Record<string, string>,
+  options: { personalToken?: string; lastResult?: string } = {},
 ) {
   const e = getExercise(id)!;
   const progress = await store.profile(user);
@@ -23,8 +24,16 @@ export async function tutor(
   const communityLesson = await promotedLesson(store.pool, id);
   const fallback = `${e.hints[Math.min(help.level - 1, e.hints.length - 1)]}\n\n${verifiedInsight ? verifiedInsight.question + "\n\n" : ""}${e.lesson}\n\nTry explaining the expected result for one small input in your own words. Live AI tutoring is not configured; this is an authored hint.`;
   const url = process.env.TUTOR_API_URL,
-    key = process.env.TUTOR_API_KEY,
     model = process.env.TUTOR_MODEL;
+  let personalEndpointAllowed = false;
+  try {
+    const endpoint = new URL(url || "");
+    personalEndpointAllowed = endpoint.protocol === "https:" ||
+      (endpoint.protocol === "http:" && ["localhost", "127.0.0.1"].includes(endpoint.hostname));
+  } catch {}
+  const key = options.personalToken && personalEndpointAllowed
+    ? options.personalToken
+    : process.env.TUTOR_API_KEY;
   const save = async (role: string, content: string) =>
     store.pool.query(
       "INSERT INTO tutor_messages(id,user_id,exercise_id,role,content) VALUES($1,$2,$3,$4,$5)",
@@ -54,6 +63,7 @@ export async function tutor(
     skills: progress.skills,
     recent: progress.recent.slice(0, 3),
     files,
+    lastResult: options.lastResult,
     hintLevel: help.level,
   };
   let response: Response;

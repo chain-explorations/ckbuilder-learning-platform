@@ -17,9 +17,26 @@ export const filesSchema = z
       Object.values(v).join("").length <= 500000,
     "Use 1–20 source files totalling at most 500 KB.",
   );
-export function assertOrigin(origin: string | null, expected: string) {
-  if (origin !== expected)
-    throw new HttpError(403, "Request origin is not allowed.");
+export function assertOrigin(
+  origin: string | null,
+  expected: string,
+  requestHost?: string | null,
+) {
+  if (origin === expected) return expected;
+  // A developer may open the loopback app while APP_ORIGIN points at a tunnel.
+  // Accept only the same loopback host the browser actually requested.
+  if (origin && requestHost) {
+    try {
+      const parsed = new URL(origin);
+      if (
+        parsed.origin === origin &&
+        parsed.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(parsed.hostname) &&
+        parsed.host === requestHost
+      ) return origin;
+    } catch {}
+  }
+  throw new HttpError(403, "Request origin is not allowed.");
 }
 export const idSchema = z
   .string()

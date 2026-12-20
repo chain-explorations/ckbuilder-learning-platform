@@ -1,0 +1,324 @@
+{
+  "verifiedAt": "2026-10-15T19:40:55.509Z",
+  "node": "0.208.0 (585395c 2026-07-14)",
+  "pinned": {
+    "ckb": "0.208.0"
+  },
+  "rpc": "http://127.0.0.1:8114",
+  "fixtures": [
+    {
+      "id": "capacity-minimum-accept",
+      "claim": "A secp256k1 cell with empty data needs exactly 61 CKB: 8 capacity bytes, 32 code hash, 1 hash type, 20 args.",
+      "kcs": [
+        "KC-B1",
+        "KC-B2"
+      ],
+      "classes": [
+        2
+      ],
+      "source": "ckb util/occupied-capacity capacity.rs:14-50; RFC 0022 occupied(cell) <= capacity",
+      "expected": "accept",
+      "verdict": "accept",
+      "txHash": "0xcf72c0777e867ceecf797e36703691ae914716998c763e6197aaebf754e3aaf9",
+      "cycles": "0x192200",
+      "ok": true
+    },
+    {
+      "id": "capacity-minimum-reject",
+      "claim": "One shannon below the occupied size is rejected; the node, not the wallet, enforces it.",
+      "kcs": [
+        "KC-B2"
+      ],
+      "classes": [
+        2
+      ],
+      "source": "capacity.rs:14-50; verification CapacityError::InsufficientCellCapacity",
+      "expected": "reject /InsufficientCellCapacity/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Transaction(InsufficientCellCapacity(Outputs[0]): expected occupied capacity (0x16b969d00) <= capacity (0x16b969cff))",
+      "ok": true
+    },
+    {
+      "id": "capacity-data-counts",
+      "claim": "Cell data occupies capacity too: 61 CKB cannot hold 8 bytes of data; 69 CKB can.",
+      "kcs": [
+        "KC-B2",
+        "KC-H3"
+      ],
+      "classes": [
+        2
+      ],
+      "source": "capacity.rs occupied_capacity includes data length",
+      "expected": "reject /InsufficientCellCapacity/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Transaction(InsufficientCellCapacity(Outputs[0]): expected occupied capacity (0x19b45a500) <= capacity (0x16b969d00))",
+      "ok": true
+    },
+    {
+      "id": "capacity-data-counts-accept",
+      "claim": "A 69 CKB cell holds 8 bytes of data under a 20-byte-args lock.",
+      "kcs": [
+        "KC-B2",
+        "KC-H3"
+      ],
+      "classes": [
+        2
+      ],
+      "source": "capacity.rs occupied_capacity",
+      "expected": "accept",
+      "verdict": "accept",
+      "txHash": "0x23f4aae97e5e0a1f1e1ddf0dcae7638b68a27f5db58e0c5ab0cf8cc94c83f112",
+      "cycles": "0x18f673",
+      "ok": true
+    },
+    {
+      "id": "outputs-exceed-inputs",
+      "claim": "Outputs may not sum to more than inputs; capacity is conserved, never created.",
+      "kcs": [
+        "KC-B3",
+        "KC-D2"
+      ],
+      "classes": [
+        3,
+        6
+      ],
+      "source": "verification CapacityVerifier; RFC 0022 capacity conservation",
+      "expected": "reject /Overflow|OutputsSumOverflow|CapacityOverflow/",
+      "verdict": "reject",
+      "nodeError": "-1108: PoolRejectedMalformedTransaction: Malformed Overflow transaction",
+      "ok": true
+    },
+    {
+      "id": "fee-zero-rejected",
+      "claim": "A transaction whose outputs equal its inputs pays no fee and is rejected by the pool's minimum fee rate.",
+      "kcs": [
+        "KC-B3",
+        "KC-B4"
+      ],
+      "classes": [
+        3
+      ],
+      "source": "ckb rpc/README PoolRejectedTransactionByMinFeeRate; tx_pool.rs min_fee_rate 1000",
+      "expected": "reject /PoolRejectedTransactionByMinFeeRate/",
+      "verdict": "reject",
+      "nodeError": "-1104: PoolRejectedTransactionByMinFeeRate: The min fee rate is 1000 shannons/KW, requiring a transaction fee of at least 464 shannons, but the fee provided is only 0",
+      "ok": true
+    },
+    {
+      "id": "fee-exact-minimum",
+      "claim": "The minimum fee is 1000 shannons per 1000 bytes of the transaction's in-block size, which is its serialized size plus 4 bytes.",
+      "kcs": [
+        "KC-B4",
+        "KC-H3"
+      ],
+      "classes": [
+        3
+      ],
+      "source": "ckb rpc/README fee / (1000 * tx_serialization_size_in_block_in_bytes)",
+      "expected": "accept",
+      "verdict": "accept",
+      "txHash": "0x25323795c453a46247611e79e8574bf7b7a7a6ae7dfc6ee5de02318882edc9a4",
+      "cycles": "0x191c2b",
+      "ok": true
+    },
+    {
+      "id": "fee-one-shannon-short",
+      "claim": "One shannon under the minimum fee rate is rejected; fee is a rate on bytes, not a fixed number.",
+      "kcs": [
+        "KC-B4",
+        "KC-H3"
+      ],
+      "classes": [
+        3
+      ],
+      "source": "ckb rpc/README PoolRejectedTransactionByMinFeeRate",
+      "expected": "reject /PoolRejectedTransactionByMinFeeRate/",
+      "verdict": "reject",
+      "nodeError": "-1104: PoolRejectedTransactionByMinFeeRate: The min fee rate is 1000 shannons/KW, requiring a transaction fee of at least 464 shannons, but the fee provided is only 463",
+      "ok": true
+    },
+    {
+      "id": "cell-dep-missing",
+      "claim": "Without the secp256k1 dep group in cell_deps the lock's code cannot be found, however correct the signature is.",
+      "kcs": [
+        "KC-F1",
+        "KC-F2"
+      ],
+      "classes": [
+        5
+      ],
+      "source": "script/src/types.rs code locating; RFC 0022 cell_deps",
+      "expected": "reject /ScriptNotFound|InvalidCodeHash/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ScriptNotFound: code_hash: Byte32(0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8) })",
+      "ok": true
+    },
+    {
+      "id": "cell-dep-unknown-outpoint",
+      "claim": "A cell dep pointing at an outpoint that does not exist fails resolution before any script runs.",
+      "kcs": [
+        "KC-A2",
+        "KC-F1",
+        "KC-D2"
+      ],
+      "classes": [
+        5
+      ],
+      "source": "ckb rpc/README -301 TransactionFailedToResolve; resolver Unknown(OutPoint)",
+      "expected": "reject /Resolve|Unknown/",
+      "verdict": "reject",
+      "nodeError": "-301: TransactionFailedToResolve: Resolve failed Unknown(OutPoint(0xabababababababababababababababababababababababababababababababab00000000))",
+      "ok": true
+    },
+    {
+      "id": "input-dead",
+      "claim": "A cell that an earlier committed transaction consumed is dead; spending it again fails resolution.",
+      "kcs": [
+        "KC-A1",
+        "KC-A2"
+      ],
+      "classes": [
+        6
+      ],
+      "source": "resolver Dead(OutPoint); RFC 0002 cell model",
+      "expected": "reject /Dead|Resolve/",
+      "verdict": "reject",
+      "nodeError": "-301: TransactionFailedToResolve: Resolve failed Unknown(OutPoint(0xb0971bfc5caf540b1d48fe2d122e8c22d91a75d06d1dc211888a49dff333116b01000000))",
+      "ok": true
+    },
+    {
+      "id": "input-duplicate",
+      "claim": "The same outpoint cannot appear twice among a transaction's inputs.",
+      "kcs": [
+        "KC-A2",
+        "KC-D4"
+      ],
+      "classes": [
+        6
+      ],
+      "source": "verification DuplicateDepsVerifier / DuplicateInputs",
+      "expected": "reject /Duplicate|Dead|Resolve/",
+      "verdict": "reject",
+      "nodeError": "-301: TransactionFailedToResolve: Resolve failed Dead(OutPoint(0xb0971bfc5caf540b1d48fe2d122e8c22d91a75d06d1dc211888a49dff333116b00000000))",
+      "ok": true
+    },
+    {
+      "id": "witness-wrong-key",
+      "claim": "A signature from a different key over the same transaction fails the secp256k1 lock with its own error code.",
+      "kcs": [
+        "KC-E1",
+        "KC-E2",
+        "KC-E3",
+        "KC-C5"
+      ],
+      "classes": [
+        7
+      ],
+      "source": "ckb-system-scripts secp256k1_blake160_sighash_all.c; error -31 ERROR_PUBKEY_BLAKE160_HASH",
+      "expected": "reject /ValidationFailure|error code -31|-31/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -31 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8.html#-31 })",
+      "ok": true
+    },
+    {
+      "id": "witness-empty",
+      "claim": "An unsigned transaction is not 'pending a signature'; the lock script runs and rejects it.",
+      "kcs": [
+        "KC-E1",
+        "KC-E3",
+        "KC-C5"
+      ],
+      "classes": [
+        7
+      ],
+      "source": "secp256k1_blake160_sighash_all.c witness checks; error -1/-2 on missing or malformed witness",
+      "expected": "reject /ValidationFailure|error code/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -3 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8.html#-3 })",
+      "ok": true
+    },
+    {
+      "id": "hash-type-data-for-type-script",
+      "claim": "hash_type selects how code is found: the secp256k1 code hash with hash_type data matches no cell data hash and the script is not found.",
+      "kcs": [
+        "KC-F2",
+        "KC-F3",
+        "KC-K3"
+      ],
+      "classes": [
+        9
+      ],
+      "source": "RFC 0032 VM version selection; util/constant consensus.rs hash types",
+      "expected": "reject /InvalidCodeHash|ScriptNotFound|not found/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ScriptNotFound: code_hash: Byte32(0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8) })",
+      "ok": true
+    },
+    {
+      "id": "since-relative-immature",
+      "claim": "An input with a relative since of 1000 blocks is immature until 1000 blocks after the cell was committed; the pool rejects it until then.",
+      "kcs": [
+        "KC-G1",
+        "KC-G2"
+      ],
+      "classes": [
+        11
+      ],
+      "source": "RFC 0017; verification transaction_verifier.rs SinceVerifier",
+      "expected": "reject /Immature|since/",
+      "verdict": "reject",
+      "nodeError": "-302: TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)",
+      "ok": true
+    },
+    {
+      "id": "since-absolute-past",
+      "claim": "An absolute block since below the current tip is already satisfied and the transaction is accepted.",
+      "kcs": [
+        "KC-G1",
+        "KC-G2"
+      ],
+      "classes": [
+        11
+      ],
+      "source": "RFC 0017 absolute block number flag",
+      "expected": "accept",
+      "verdict": "accept",
+      "txHash": "0xd55ffe618b9aa17de1229ae87f193ff4f74500ad566029f9c55e0033b6aa6115",
+      "cycles": "0x191c22",
+      "ok": true
+    },
+    {
+      "id": "outputs-validator-rejects-custom-lock",
+      "claim": "send_transaction with well_known_scripts_only refuses an output whose lock is not a known script, even though the transaction is valid.",
+      "kcs": [
+        "KC-B4",
+        "KC-D2"
+      ],
+      "classes": [
+        18
+      ],
+      "source": "ckb rpc/README PoolRejectedTransactionByOutputsValidator (-1102)",
+      "expected": "reject /OutputsValidator|-1102/",
+      "verdict": "reject",
+      "nodeError": "-1102: PoolRejectedTransactionByOutputsValidator: The transaction is rejected by OutputsValidator set in params[1]: well_known_scripts_only. Please check the related information in https://github.com/nervosnetwork/ckb/wiki/Transaction-%C2%BB-Default-Outputs-Validator",
+      "ok": true
+    },
+    {
+      "id": "outputs-validator-passthrough-accepts-custom-lock",
+      "claim": "The same transaction is accepted with passthrough: outputs_validator is a node-side safety rail, not a consensus rule.",
+      "kcs": [
+        "KC-B4",
+        "KC-C1"
+      ],
+      "classes": [
+        18
+      ],
+      "source": "ckb rpc/README outputs_validator",
+      "expected": "accept",
+      "verdict": "accept",
+      "txHash": "0xd0f95055fe528609f661b92981b9b3717e559fa0ba25b90f7d9a589f92ce3b06",
+      "cycles": "0x18db25",
+      "ok": true
+    }
+  ]
+}

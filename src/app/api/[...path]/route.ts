@@ -32,6 +32,16 @@ const cookie =
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const origin = () => process.env.APP_ORIGIN || "http://localhost:3026";
+// CCC can cryptographically verify these built-in sign-in schemes.
+// Unknown/read-only signers must not create authenticated sessions.
+const supportedLoginSignTypes = [
+  ccc.SignerSignType.CkbSecp256k1,
+  ccc.SignerSignType.JoyId,
+  ccc.SignerSignType.EvmPersonal,
+  ccc.SignerSignType.BtcEcdsa,
+  ccc.SignerSignType.NostrEvent,
+  ccc.SignerSignType.DogeEcdsa,
+] as const;
 async function handle(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -40,7 +50,9 @@ async function handle(
     const path = (await context.params).path.join("/"),
       url = new URL(req.url),
       post = req.method === "POST";
-    if (post) assertOrigin(req.headers.get("origin"), origin());
+    const requestOrigin = post
+      ? assertOrigin(req.headers.get("origin"), origin(), req.headers.get("host"))
+      : origin();
     let body: Record<string, unknown> = {};
     if (post) {
       if (Number(req.headers.get("content-length") || 0) > 600000)
@@ -66,16 +78,36 @@ async function handle(
       if (!e) throw new HttpError(404, "Exercise not found");
       return json(publicExercise(e));
     }
+    // Guests get immediate quiz feedback without a database. Nothing is stored
+    // or awarded; signed-in learners must use the recorded `answer` route.
+    if (path === "practice-check" && post) {
+      if (req.cookies.get(cookie)?.value)
+        throw new HttpError(409, "Signed-in answers are checked and recorded through your progress.");
+      const p = z
+        .object({ exerciseId: idSchema, answer: z.string().max(10000) })
+        .parse(body);
+      const e = getExercise(p.exerciseId);
+      if (!e || e.kind !== "quiz")
+        throw new HttpError(400, "Practice checks are available for concept questions.");
+      const grade = gradeObjective(e, p.answer);
+      return json({
+        ...grade,
+        mode: "practice",
+        awarded: 0,
+        feedback:
+          (grade.passed
+            ? "Correct for practice."
+            : "Not quite. Use the hint or the linked source, then try again.") +
+          " Sign in to record a verified result.",
+      });
+    }
     const store = getStore(),
       token = req.cookies.get(cookie)?.value || "";
     if (path === "auth/challenge" && post) {
       const p = z
         .object({
           identity: z.string().min(1).max(500),
-          signType: z.enum([
-            ccc.SignerSignType.CkbSecp256k1,
-            ccc.SignerSignType.JoyId,
-          ]),
+          signType: z.enum(supportedLoginSignTypes),
         })
         .parse(body);
       // Global rolling cap is backed by PostgreSQL, including across app instances.
@@ -87,7 +119,7 @@ async function handle(
         ).rows[0].count,
       );
       if (n > 500) throw new HttpError(429, "Please retry sign-in shortly.");
-      const c = buildChallenge(p.identity, p.signType, origin());
+      const c = buildChallenge(p.identity, p.signType, requestOrigin);
       await store.challenge(c);
       return json(c);
     }
@@ -98,17 +130,14 @@ async function handle(
           signature: z.object({
             signature: z.string().max(20000),
             identity: z.string().max(500),
-            signType: z.enum([
-              ccc.SignerSignType.CkbSecp256k1,
-              ccc.SignerSignType.JoyId,
-            ]),
+            signType: z.enum(supportedLoginSignTypes),
           }),
         })
         .parse(body);
       const login = await store.login(
         p.id,
         p.signature as ccc.Signature,
-        origin(),
+        requestOrigin,
       );
       const res = json({ ok: true });
       res.cookies.set(cookie, login.token, {
@@ -333,10 +362,17 @@ async function handle(
           exerciseId: idSchema,
           message: z.string().min(1).max(4000),
           files: filesSchema,
+          lastResult: z.string().max(4000).optional(),
         })
         .parse(body);
       await store.rate(user.id, "tutor", 30);
-      return tutor(store, user.id, p.exerciseId, p.message, p.files);
+      const personalToken = req.headers.get("x-ckb-ai-token") || undefined;
+      if (personalToken && (personalToken.length > 4096 || /[\r\n]/.test(personalToken)))
+        throw new HttpError(400, "Invalid AI token.");
+      return tutor(store, user.id, p.exerciseId, p.message, p.files, {
+        personalToken,
+        lastResult: p.lastResult,
+      });
     }
     if (path === "integration/testnet-challenge" && post) {
       const project = (

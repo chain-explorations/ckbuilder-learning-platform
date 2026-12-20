@@ -26,6 +26,7 @@ import ChainProject from "./chain-project";
 import TransactionInspector from "./transaction-inspector";
 import KnowledgeStudio from "./knowledge-studio";
 import { capacityTrace } from "@/lib/capacity-trace";
+import { guestWorkspaceKey, parseGuestWorkspace, starterFiles } from "@/lib/guest-workspace";
 loader.config({ paths: { vs: "/monaco/vs" } });
 const previewOrigin =
   process.env.NEXT_PUBLIC_PREVIEW_ORIGIN || "http://localhost:3027";
@@ -63,15 +64,21 @@ export default function Workspace({
     [loaded, setLoaded] = useState(false),
     [dirty, setDirty] = useState(false),
     [bottom, setBottom] = useState("Console"),
+    [outputOpen, setOutputOpen] = useState(!playground),
+    [focusMode, setFocusMode] = useState(false),
     [question, setQuestion] = useState(""),
     [messages, setMessages] = useState<{ role: string; text: string }[]>([]),
     [thinking, setThinking] = useState(false),
     [insight, setInsight] = useState<any>(null),
     [lessonNote, setLessonNote] = useState<{body:string;alias:string|null;source:{url:string;title:string}}|null>(null),
     [input, setInput] = useState(
-      '{"dataBytes": 0, "lockArgsBytes": 20, "typeArgsBytes": null}',
+      e.sampleInput ||
+        '{"dataBytes": 0, "lockArgsBytes": 20, "typeArgsBytes": null}',
     ),
     [revision, setRevision] = useState(0);
+  const [guestAvailable, setGuestAvailable] = useState(false);
+  const [prediction, setPrediction] = useState("");
+  const [predictionShown, setPredictionShown] = useState(false);
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
   const saving = useRef(false),
@@ -82,6 +89,7 @@ export default function Workspace({
     runId = useRef(""),
     active = useRef(true);
   const workspaceId = playground ? "playground-" + e.id : e.id;
+  const guestAnswerKey = `ckbuilder:guest-answer:${e.id}`;
   useEffect(() => {
     if (authenticated)
       api("tutor?exerciseId=" + e.id)
@@ -105,9 +113,15 @@ export default function Workspace({
     setLanguage(e.language);
     const entry = e.language === "typescript" ? "main.ts" : "main.rs";
     setSelected(entry);
-    setFiles({ [entry]: e.starter });
+    setFiles(starterFiles(e));
     setRevision(0);
     let valid = true;
+    if (!playground && e.kind !== "code" && e.kind !== "checkpoint") {
+      try { setAnswer((window.localStorage.getItem(guestAnswerKey) || "").slice(0, 10000)); } catch {}
+    }
+    let guestFiles: Record<string, string> | null = null;
+    try { guestFiles = parseGuestWorkspace(window.localStorage.getItem(guestWorkspaceKey(workspaceId))); } catch {}
+    setGuestAvailable(Boolean(guestFiles));
     if (authenticated)
       api("workspace?id=" + workspaceId)
         .then((w) => {
@@ -116,6 +130,10 @@ export default function Workspace({
             setFiles(w.files);
             setSelected(Object.keys(w.files)[0]);
             setRevision(w.revision);
+          } else if (guestFiles) {
+            setFiles(guestFiles);
+            setSelected(Object.keys(guestFiles)[0]);
+            setDirty(true);
           }
           setLoaded(true);
         })
@@ -123,7 +141,13 @@ export default function Workspace({
           onNotice(err.message);
           if (valid) setLoaded(true);
         });
-    else setLoaded(true);
+    else {
+      if (guestFiles) {
+        setFiles(guestFiles);
+        setSelected(Object.keys(guestFiles)[0]);
+      }
+      setLoaded(true);
+    }
     return () => {
       valid = false;
     };
@@ -147,9 +171,14 @@ export default function Workspace({
   async function save(automatic = false) {
     if (saving.current) return;
     if (!authenticated) {
-      onNotice(
-        "Sign in with your wallet to save across sessions. You can export your files now.",
-      );
+      try {
+        window.localStorage.setItem(guestWorkspaceKey(workspaceId), JSON.stringify(files));
+        setDirty(false);
+        setGuestAvailable(true);
+        if (!automatic) onNotice("Saved in this browser. Sign in to keep this work with your account.");
+      } catch {
+        onNotice("Browser storage is unavailable. Export your files to keep them.");
+      }
       return;
     }
     saving.current = true;
@@ -157,6 +186,10 @@ export default function Workspace({
       const r = await api("workspace", { id: workspaceId, files, revision });
       setRevision(r.revision);
       if (latestFiles.current === files) setDirty(false);
+      if (guestAvailable) {
+        try { window.localStorage.removeItem(guestWorkspaceKey(workspaceId)); } catch {}
+        setGuestAvailable(false);
+      }
       if (!automatic) onNotice("Workspace saved.");
     } catch (err) {
       onNotice((err as Error).message);
@@ -165,10 +198,22 @@ export default function Workspace({
     }
   }
   useEffect(() => {
-    if (!authenticated || !loaded || !dirty) return;
+    if (!loaded || !dirty) return;
     const timer = setTimeout(() => save(true), 1500);
     return () => clearTimeout(timer);
   }, [authenticated, loaded, dirty, files, revision]);
+  function editFiles(next: Record<string, string>) {
+    setFiles(next);
+    setDirty(true);
+    if (!authenticated) {
+      try { window.localStorage.setItem(guestWorkspaceKey(workspaceId), JSON.stringify(next)); }
+      catch { /* Export remains available when browser storage is blocked. */ }
+    }
+  }
+  function rememberAnswer(value: string) {
+    setAnswer(value);
+    try { window.localStorage.setItem(guestAnswerKey, value); } catch {}
+  }
   useEffect(() => {
     const before = (event: BeforeUnloadEvent) => {
       if (dirty) {
@@ -179,8 +224,17 @@ export default function Workspace({
     return () => window.removeEventListener("beforeunload", before);
   }, [dirty]);
   function update(value: string) {
-    setFiles({ ...files, [selected]: value });
+    editFiles({ ...files, [selected]: value });
+  }
+  function importGuest() {
+    let local: Record<string, string> | null = null;
+    try { local = parseGuestWorkspace(window.localStorage.getItem(guestWorkspaceKey(workspaceId))); } catch {}
+    if (!local) return onNotice("No local draft is available.");
+    if (dirty && !window.confirm("Replace the current unsaved files with your browser draft?")) return;
+    setFiles(local);
+    setSelected(Object.keys(local)[0]);
     setDirty(true);
+    onNotice("Browser draft loaded. Save to attach it to your account.");
   }
   function addFile() {
     const name = window.prompt(
@@ -194,9 +248,8 @@ export default function Workspace({
       onNotice("Use a new .ts, .rs, .md or .txt source file name.");
       return;
     }
-    setFiles({ ...files, [name]: "" });
+    editFiles({ ...files, [name]: "" });
     setSelected(name);
-    setDirty(true);
   }
   function reset() {
     if (
@@ -206,9 +259,8 @@ export default function Workspace({
     )
       return;
     const name = language === "typescript" ? "main.ts" : "main.rs";
-    setFiles({ [name]: e.starter });
+    editFiles({ [name]: e.starter });
     setSelected(name);
-    setDirty(true);
     setResult(null);
   }
   function download() {
@@ -230,7 +282,9 @@ export default function Workspace({
     URL.revokeObjectURL(url);
   }
   async function run() {
+    setPredictionShown(true);
     setBottom("Console");
+    setOutputOpen(true);
     setBusy(true);
     setResult(null);
     if (language !== "typescript") {
@@ -271,6 +325,7 @@ export default function Workspace({
     }
     setBusy(true);
     setBottom("Tests");
+    setOutputOpen(true);
     try {
       const r = await api("submit", {
         exerciseId: e.id,
@@ -312,6 +367,18 @@ export default function Workspace({
     }
   }
   async function answerQuestion() {
+    if (!authenticated) {
+      if (e.kind === "explain") {
+        setResult({ passed: false, feedback: "Your reflection stays on this page. Sign in to save it and get coaching." });
+        return;
+      }
+      try {
+        setResult(await api("practice-check", { exerciseId: e.id, answer }));
+      } catch {
+        setResult({ passed: false, feedback: "Choice recorded for practice. Sign in for a verified result and progress." });
+      }
+      return;
+    }
     try {
       const r = await api("answer", {
         exerciseId: e.id,
@@ -319,6 +386,7 @@ export default function Workspace({
         requestKey: crypto.randomUUID(),
       });
       setResult(r);
+      try { window.localStorage.removeItem(guestAnswerKey); } catch {}
       if (!r.passed && e.kind === "quiz") loadInsight();
       await onProgress();
     } catch (err) {
@@ -327,6 +395,12 @@ export default function Workspace({
   }
   async function hint(reveal = false) {
     try {
+      if (!authenticated) {
+        setMessages((v) => [...v, { role: "assistant", text: reveal
+          ? "Solutions require sign-in so your next independent attempt can be tracked."
+          : e.hints[0] || e.lesson }]);
+        return;
+      }
       if (
         reveal &&
         !window.confirm(
@@ -355,14 +429,29 @@ export default function Workspace({
       { role: "user", text },
       { role: "assistant", text: "" },
     ]);
+    if (!authenticated) {
+      setMessages((v) => v.map((m, i) => i === v.length - 1
+        ? { role: "assistant", text: `Start with the lesson: ${e.lesson}\n\n${e.hints[0] || "Try one small input by hand."}\n\nSign in for a tutor grounded in your files and attempts.` }
+        : m));
+      setThinking(false);
+      return;
+    }
+    let personalToken = "";
+    try { personalToken = window.localStorage.getItem("ckbuilder:ckb-ai-token") || ""; } catch {}
     try {
       const response = await fetch("/api/tutor", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(personalToken
+            ? { "X-CKB-AI-Token": personalToken }
+            : {}),
+        },
         body: JSON.stringify({
           exerciseId: e.id,
           message: text,
           files: e.kind === "explain" ? { "notes.md": answer } : files,
+          lastResult: result?.feedback || output,
         }),
       });
       if (!response.ok) {
@@ -409,8 +498,8 @@ export default function Workspace({
   } catch {}
   const coding = playground || e.kind === "code" || e.kind === "checkpoint";
   return (
-    <div className="learning-workspace">
-      <div className="workspace-title">
+    <div className={"learning-workspace" + (playground ? " playground-workspace" : "")}>
+      {!playground && <div className="workspace-title">
         <div>
           <p className="eyebrow">
             {playground
@@ -439,8 +528,8 @@ export default function Workspace({
             </span>
           )}
         </span>
-      </div>
-      <div className={"workbench " + (!coding ? "concept-workbench" : "")}>
+      </div>}
+      <div className={"workbench " + (!coding ? "concept-workbench" : "") + (playground ? " playground-workbench" : "") + (playground && focusMode ? " is-focused" : "")}>
         <section className="lesson-panel">
           <div className="panel-label">
             <BookLabel /> THE CHALLENGE
@@ -523,6 +612,11 @@ export default function Workspace({
                 ? "This exercise runs native Rust. It does not claim CKB-VM execution."
                 : "Preview is for exploration. Server verification awards XP."}
           </p>
+          {playground && <div className="prediction-panel">
+            <label htmlFor="prediction">Predict the result before you run</label>
+            <textarea id="prediction" value={prediction} onChange={(event) => setPrediction(event.target.value)} placeholder="What will the output contain, and why?" />
+            {predictionShown && <p><b>Your prediction:</b> {prediction || "No prediction recorded."} Compare it with the console and inspector, then edit one assumption.</p>}
+          </div>}
           {e.id === "m1-2" && sampleCapacity && (
             <div className="lesson-note insight-panel">
               <Lightbulb size={18} />
@@ -561,13 +655,17 @@ export default function Workspace({
           </button>
         </section>
         {coding ? (
-          <section className="editor-panel">
+          <section className={"editor-panel" + (playground && !outputOpen ? " output-collapsed" : "")}>
             <div className="editor-toolbar">
               <span>
                 <Code2 size={16} /> {playground ? "Workspace" : "Your solution"}{" "}
                 {dirty && <i className="unsaved" title="Unsaved changes" />}
               </span>
               <div>
+                {authenticated && guestAvailable && <button className="focus-toggle" onClick={importGuest} title="Load your earlier browser draft">Load browser draft</button>}
+                {playground && <button className="focus-toggle" onClick={() => setFocusMode((focused) => !focused)} aria-pressed={focusMode}>
+                  {focusMode ? "Show guidance" : "Focus editor"}
+                </button>}
                 <button
                   title="Save workspace"
                   aria-label="Save workspace"
@@ -655,7 +753,7 @@ export default function Workspace({
                   onClick={run}
                 >
                   <Play size={14} />
-                  {busy ? "Running…" : "Run preview"}
+                  {busy ? "Running…" : language === "typescript" ? "Run browser simulation" : authenticated ? "Run isolated grader" : "Sign in to run Rust / CKB-VM"}
                 </button>
                 {!playground && (
                   <button
@@ -673,7 +771,12 @@ export default function Workspace({
                 <button
                   key={b}
                   className={bottom === b ? "selected" : ""}
-                  onClick={() => setBottom(b)}
+                  aria-expanded={playground ? outputOpen && bottom === b : undefined}
+                  aria-controls={playground ? "playground-output" : undefined}
+                  onClick={() => {
+                    if (playground && bottom === b) setOutputOpen((open) => !open);
+                    else { setBottom(b); setOutputOpen(true); }
+                  }}
                 >
                   {b === "Console" ? (
                     <Terminal size={14} />
@@ -686,7 +789,7 @@ export default function Workspace({
                 </button>
               ))}
             </div>
-            <div className="console-body" role="status">
+            <div id={playground ? "playground-output" : undefined} className="console-body" role="status" hidden={playground && !outputOpen}>
               {bottom === "Input" ? (
                 <>
                   <label>
@@ -698,7 +801,8 @@ export default function Workspace({
                     />
                   </label>
                   <small>
-                    Inputs here affect previews, not hidden grading cases.
+                    This sample matches the task's input shape. Predict the
+                    output, then run. Edits affect previews, not grading.
                   </small>
                 </>
               ) : bottom === "Tests" ? (
@@ -747,7 +851,7 @@ export default function Workspace({
                   <button
                     className={answer === o ? "selected" : ""}
                     key={o}
-                    onClick={() => setAnswer(o)}
+                    onClick={() => rememberAnswer(o)}
                   >
                     <span>{String.fromCharCode(65 + i)}</span>
                     {o}
@@ -759,7 +863,7 @@ export default function Workspace({
                 aria-label="Your explanation"
                 placeholder="Try explaining it to another developer…"
                 value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
+                onChange={(e) => rememberAnswer(e.target.value)}
               />
             )}
             <button
@@ -767,7 +871,7 @@ export default function Workspace({
               disabled={!answer.trim()}
               onClick={answerQuestion}
             >
-              {e.kind === "explain" ? "Save reflection" : "Check my answer"}
+              {e.kind === "explain" ? authenticated ? "Save reflection" : "Keep reflection here" : "Check my answer"}
               <ArrowRight size={15} />
             </button>
             {result && (

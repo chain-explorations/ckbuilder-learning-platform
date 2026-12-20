@@ -22,7 +22,10 @@
     "ops:report": "node --env-file-if-exists=.env --import tsx scripts/operations.ts",
     "knowledge:review": "node --env-file-if-exists=.env --import tsx scripts/review-knowledge.ts",
     "knowledge:pending": "node --env-file-if-exists=.env --import tsx scripts/list-knowledge.ts",
-    "knowledge:promote": "node --env-file-if-exists=.env --import tsx scripts/promote-knowledge.ts"
+    "knowledge:promote": "node --env-file-if-exists=.env --import tsx scripts/promote-knowledge.ts",
+    "verify:chain": "node --env-file-if-exists=.env --import tsx scripts/verify-chain.ts",
+    "check:evidence": "node --env-file-if-exists=.env --import tsx scripts/content-evidence.ts",
+    "ci:content": "npm run typecheck && npm run validate:content && npm run verify:chain && npm run check:evidence"
   },
   "dependencies": {
     "@ckb-ccc/connector-react": "2.2.1",

@@ -8,6 +8,7 @@ import { filesSchema } from "../src/lib/validation";
 import { command, compareOutput, sandboxArgs } from "./sandbox";
 const runtime = process.env.RUNNER_RUNTIME || "runsc",
   image = process.env.RUNNER_IMAGE || "ckbuilder-runner:1",
+  workdir = process.env.RUNNER_WORKDIR || tmpdir(),
   store = getStore();
 if (runtime !== "runsc") throw new Error("RUNNER_RUNTIME must be runsc.");
 const runtimes = await command(["info", "--format", "{{json .Runtimes}}"]);
@@ -57,7 +58,8 @@ while (running) {
     continue;
   }
   const startedAt = Date.now();
-  const dir = await mkdtemp(join(tmpdir(), "ckbuilder-"));
+  await mkdir(workdir, { recursive: true });
+  const dir = await mkdtemp(join(workdir, "ckbuilder-"));
   await chmod(dir, 0o777);
   const name = "ckbuilder-" + job.id;
   const run = (cmd: string[], input = "", timeout = 15000) =>
